@@ -1,0 +1,61 @@
+:root {
+  --bg-canvas: #f5f1e8;
+  --bg-surface: #fcfbf7;
+  --bg-subtle: #ede7da;
+  --bg-nav: rgba(245, 241, 232, 0.92);
+  --ink-primary: #26231e;
+  --ink-secondary: #6b6358;
+  --ink-tertiary: #9b9285;
+  --accent-seal: #a33b2c;
+  --accent-seal-soft: rgba(163, 59, 44, 0.09);
+  --accent-jade: #2a6456;
+  --accent-jade-soft: rgba(42, 100, 86, 0.10);
+  --highlight-mark: rgba(219, 182, 86, 0.28);
+  --cloak-bg: #dfd6c3;
+  --cloak-ink: transparent;
+  --hairline: rgba(38, 35, 30, 0.08);
+  --hairline-strong: rgba(38, 35, 30, 0.14);
+
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  --text-body: 16.5px;
+  --text-stem: 17px;
+  --leading-body: 1.82;
+  --max-width: 720px;
+  --nav-height: 58px;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #161513;
+  --bg-surface: #1f1d1a;
+  --bg-subtle: #2a2723;
+  --bg-nav: rgba(22, 21, 19, 0.92);
+  --ink-primary: #e7e2d8;
+  --ink-secondary: #a39a8e;
+  --ink-tertiary: #736b61;
+  --accent-seal: #d66655;
+  --accent-seal-soft: rgba(214, 102, 85, 0.14);
+  --accent-jade: #5ba38e;
+  --accent-jade-soft: rgba(91, 163, 142, 0.14);
+  --highlight-mark: rgba(214, 177, 86, 0.22);
+  --cloak-bg: #36322b;
+  --cloak-ink: transparent;
+  --hairline: rgba(231, 226, 216, 0.08);
+  --hairline-strong: rgba(231, 226, 216, 0.14);
+}
+
+[data-font-scale="sm"] {
+  --text-body: 15px;
+  --text-stem: 15.5px;
+}
+
+[data-font-scale="md"] {
+  --text-body: 16.5px;
+  --text-stem: 17px;
+}
+
+[data-font-scale="lg"] {
+  --text-body: 18.5px;
+  --text-stem: 19px;
+}

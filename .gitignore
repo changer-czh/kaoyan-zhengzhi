@@ -1,0 +1,13 @@
+# Dependencies & build output
+site/node_modules/
+site/dist/
+node_modules/
+dist/
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

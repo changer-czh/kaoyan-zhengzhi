@@ -1,0 +1,218 @@
+import { useRef, useState } from 'react';
+import { CONTENT_SUMMARY, CONTENT_VERSION, UPDATED_AT, type FontScale, type ThemeMode } from '../data';
+import type { StudyState } from '../store/useStudyStore';
+
+interface SettingsSheetProps {
+  state: StudyState;
+  onSetTheme: (theme: ThemeMode) => void;
+  onSetFontScale: (scale: FontScale) => void;
+  onExport: () => string;
+  onImport: (json: string) => void;
+  onReset: () => void;
+  showToast: (msg: string) => void;
+}
+
+export function SettingsSheet({
+  state,
+  onSetTheme,
+  onSetFontScale,
+  onExport,
+  onImport,
+  onReset,
+  showToast,
+}: SettingsSheetProps) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const isStandalone =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    Boolean((window.navigator as any).standalone);
+
+  const handleDownloadBackup = () => {
+    const json = onExport();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `政治研习备份-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('备份已导出');
+  };
+
+  return (
+    <main className="page-container">
+      <header className="home-header">
+        <div>
+          <div className="eyebrow">阅读偏好与桌面安装</div>
+          <h1 className="home-title">设置</h1>
+        </div>
+      </header>
+
+      <section className="settings-group">
+        <h2 className="settings-group-title">纸感与排版</h2>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">阅读底色</div>
+            <div className="settings-row-sub">照顾日间与睡前回顾</div>
+          </div>
+          <div className="seg-links">
+            <button
+              type="button"
+              className={`seg-link${state.theme === 'light' ? ' active' : ''}`}
+              onClick={() => onSetTheme('light')}
+            >
+              日间纸感
+            </button>
+            <button
+              type="button"
+              className={`seg-link${state.theme === 'dark' ? ' active' : ''}`}
+              onClick={() => onSetTheme('dark')}
+            >
+              夜间墨色
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">正文字号</div>
+            <div className="settings-row-sub">讲义与题干同步生效</div>
+          </div>
+          <div className="seg-links">
+            {(
+              [
+                { id: 'sm', label: '小' },
+                { id: 'md', label: '标准' },
+                { id: 'lg', label: '大' },
+              ] as { id: FontScale; label: string }[]
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`seg-link${state.fontScale === f.id ? ' active' : ''}`}
+                onClick={() => onSetFontScale(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h2 className="settings-group-title">
+          放到手机桌面（免浏览器全屏使用）
+        </h2>
+        {isStandalone ? (
+          <div className="guide-block">
+            <p className="guide-title" style={{ color: 'var(--accent-jade)' }}>
+              当前已处于桌面独立全屏模式
+            </p>
+            <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.7 }}>
+              无地址栏、支持离线打开。电脑端推送新资料后，重新打开时顶部会提示刷新同步。
+            </div>
+          </div>
+        ) : (
+          <div className="guide-block">
+            <p className="guide-title">iPhone（Safari 浏览器）</p>
+            <ol className="guide-steps">
+              <li>用系统 <strong>Safari</strong> 打开本链接（不要在微信内置浏览器操作）。</li>
+              <li>点击底部中央的 <strong>分享</strong> 图标（方框带向上箭头）。</li>
+              <li>向下滑动，选择 <strong>「添加到主屏幕」</strong> → 点右上角「添加」。</li>
+            </ol>
+            <p className="guide-title" style={{ marginTop: 16 }}>
+              安卓手机（Chrome / Edge / 系统浏览器）
+            </p>
+            <ol className="guide-steps">
+              <li>用浏览器打开本链接，点击右上角 <strong>菜单（⋮ 或 ≡）</strong>。</li>
+              <li>选择 <strong>「安装应用」</strong> 或 <strong>「添加到主屏幕」</strong>。</li>
+            </ol>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-tertiary)', marginTop: 12, lineHeight: 1.7 }}>
+              添加后手机桌面会出现「政治研习」图标，点开即为独立全屏 App 体验，无网址栏且支持离线刷题。
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="settings-group">
+        <h2 className="settings-group-title">学习记录备份</h2>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">导出记录</div>
+            <div className="settings-row-sub">保存错题、收藏与个人笔记（JSON）</div>
+          </div>
+          <button type="button" className="text-action primary" onClick={handleDownloadBackup}>
+            导出
+          </button>
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">恢复记录</div>
+            <div className="settings-row-sub">从之前导出的备份文件恢复</div>
+          </div>
+          <button
+            type="button"
+            className="text-action"
+            onClick={() => fileRef.current?.click()}
+          >
+            导入
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                try {
+                  onImport(String(reader.result));
+                  showToast('学习记录已恢复');
+                } catch {
+                  showToast('备份文件格式无效');
+                }
+              };
+              reader.readAsText(file);
+              e.target.value = '';
+            }}
+          />
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">清空本地进度</div>
+            <div className="settings-row-sub">仅清除本设备记录，不影响题库</div>
+          </div>
+          <button
+            type="button"
+            className="text-action"
+            style={{ color: confirmReset ? 'var(--accent-seal)' : 'var(--ink-tertiary)' }}
+            onClick={() => {
+              if (!confirmReset) {
+                setConfirmReset(true);
+                setTimeout(() => setConfirmReset(false), 3500);
+                return;
+              }
+              onReset();
+              setConfirmReset(false);
+              showToast('已清空本地学习记录');
+            }}
+          >
+            {confirmReset ? '再点确认' : '清空'}
+          </button>
+        </div>
+      </section>
+
+      <footer style={{ fontSize: 12.5, color: 'var(--ink-tertiary)', lineHeight: 1.8 }}>
+        <div>题库版本：{CONTENT_VERSION}（更新于 {UPDATED_AT}）</div>
+        <div>内容：{CONTENT_SUMMARY}</div>
+        <div>更新方式：电脑端放入新资料并推送至 GitHub，手机端自动提醒更新。</div>
+      </footer>
+    </main>
+  );
+}

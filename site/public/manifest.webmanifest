@@ -1,0 +1,32 @@
+{
+  "name": "考研政治研习",
+  "short_name": "政治研习",
+  "description": "随时随地预习讲义、遮词背诵、刷题与错题回顾的考研政治随身研习站",
+  "start_url": "/kaoyan-zhengzhi/",
+  "scope": "/kaoyan-zhengzhi/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F1E8",
+  "theme_color": "#F5F1E8",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/kaoyan-zhengzhi/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/kaoyan-zhengzhi/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/kaoyan-zhengzhi/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
