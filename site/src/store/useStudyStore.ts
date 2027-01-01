@@ -9,6 +9,11 @@ export interface QuestionAttempt {
   submittedAt: number;
 }
 
+export interface DailyActivityEntry {
+  questions: number;
+  lectures: number;
+}
+
 export interface LastSession {
   kind: 'lecture' | 'set';
   id: string;
@@ -21,6 +26,8 @@ export interface StudyState {
   version: number;
   theme: ThemeMode;
   fontScale: FontScale;
+  examDate: string;
+  examLabel: string;
   attempts: Record<string, QuestionAttempt>;
   wrongIds: string[];
   bookmarks: string[];
@@ -29,15 +36,22 @@ export interface StudyState {
   setPositions: Record<string, number>;
   quizBestScores: Record<string, number>;
   readLectures: string[];
+  dailyActivity: Record<string, DailyActivityEntry>;
+  lectureReadDays: Record<string, string[]>;
   lastSession: LastSession | null;
 }
 
 const STORAGE_KEY = 'kaoyan-zhengzhi-study-v1';
 
+export const DEFAULT_EXAM_DATE = '2027-12-18';
+export const DEFAULT_EXAM_LABEL = '2028 考研初试';
+
 const DEFAULT_STATE: StudyState = {
-  version: 1,
+  version: 2,
   theme: 'light',
   fontScale: 'md',
+  examDate: DEFAULT_EXAM_DATE,
+  examLabel: DEFAULT_EXAM_LABEL,
   attempts: {},
   wrongIds: [],
   bookmarks: [],
@@ -46,18 +60,58 @@ const DEFAULT_STATE: StudyState = {
   setPositions: {},
   quizBestScores: {},
   readLectures: [],
+  dailyActivity: {},
+  lectureReadDays: {},
   lastSession: null,
 };
+
+export function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function backfillDailyActivity(
+  attempts: Record<string, QuestionAttempt>
+): Record<string, DailyActivityEntry> {
+  const map: Record<string, DailyActivityEntry> = {};
+  for (const att of Object.values(attempts)) {
+    if (!att || typeof att.submittedAt !== 'number') continue;
+    const key = getLocalDateKey(new Date(att.submittedAt));
+    const prev = map[key] ?? { questions: 0, lectures: 0 };
+    map[key] = { ...prev, questions: prev.questions + 1 };
+  }
+  return map;
+}
 
 function loadState(): StudyState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<StudyState>;
+    const attempts = parsed.attempts ?? {};
+    const existingDaily = parsed.dailyActivity;
+    const dailyActivity =
+      existingDaily && Object.keys(existingDaily).length > 0
+        ? existingDaily
+        : Object.keys(attempts).length > 0
+        ? backfillDailyActivity(attempts)
+        : {};
+
     return {
       ...DEFAULT_STATE,
       ...parsed,
-      attempts: parsed.attempts ?? {},
+      version: 2,
+      examDate:
+        typeof parsed.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.examDate)
+          ? parsed.examDate
+          : DEFAULT_EXAM_DATE,
+      examLabel:
+        typeof parsed.examLabel === 'string' && parsed.examLabel.trim()
+          ? parsed.examLabel.trim()
+          : DEFAULT_EXAM_LABEL,
+      attempts,
       wrongIds: Array.isArray(parsed.wrongIds) ? parsed.wrongIds : [],
       bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
       mastery: parsed.mastery ?? {},
@@ -65,6 +119,8 @@ function loadState(): StudyState {
       setPositions: parsed.setPositions ?? {},
       quizBestScores: parsed.quizBestScores ?? {},
       readLectures: Array.isArray(parsed.readLectures) ? parsed.readLectures : [],
+      dailyActivity,
+      lectureReadDays: parsed.lectureReadDays ?? {},
       lastSession: parsed.lastSession ?? null,
     };
   } catch {
@@ -96,6 +152,14 @@ export function useStudyStore() {
     setState((prev) => ({ ...prev, fontScale }));
   }, []);
 
+  const setExamGoal = useCallback((examDate: string, examLabel: string) => {
+    setState((prev) => ({
+      ...prev,
+      examDate: /^\d{4}-\d{2}-\d{2}$/.test(examDate) ? examDate : prev.examDate,
+      examLabel: examLabel.trim() || DEFAULT_EXAM_LABEL,
+    }));
+  }, []);
+
   const recordAttempt = useCallback(
     (questionId: string, selected: OptionKey[], isCorrect: boolean) => {
       setState((prev) => {
@@ -103,6 +167,8 @@ export function useStudyStore() {
         if (!isCorrect) {
           nextWrong.add(questionId);
         }
+        const today = getLocalDateKey();
+        const todayEntry = prev.dailyActivity[today] ?? { questions: 0, lectures: 0 };
         return {
           ...prev,
           attempts: {
@@ -114,6 +180,13 @@ export function useStudyStore() {
             },
           },
           wrongIds: Array.from(nextWrong),
+          dailyActivity: {
+            ...prev.dailyActivity,
+            [today]: {
+              ...todayEntry,
+              questions: todayEntry.questions + 1,
+            },
+          },
         };
       });
     },
@@ -183,11 +256,35 @@ export function useStudyStore() {
   }, []);
 
   const markLectureRead = useCallback((lectureId: string) => {
-    setState((prev) =>
-      prev.readLectures.includes(lectureId)
-        ? prev
-        : { ...prev, readLectures: [...prev.readLectures, lectureId] }
-    );
+    setState((prev) => {
+      const today = getLocalDateKey();
+      const readList = prev.readLectures.includes(lectureId)
+        ? prev.readLectures
+        : [...prev.readLectures, lectureId];
+
+      const todayReadIds = prev.lectureReadDays[today] ?? [];
+      if (todayReadIds.includes(lectureId)) {
+        if (readList === prev.readLectures) return prev;
+        return { ...prev, readLectures: readList };
+      }
+
+      const todayEntry = prev.dailyActivity[today] ?? { questions: 0, lectures: 0 };
+      return {
+        ...prev,
+        readLectures: readList,
+        lectureReadDays: {
+          ...prev.lectureReadDays,
+          [today]: [...todayReadIds, lectureId],
+        },
+        dailyActivity: {
+          ...prev.dailyActivity,
+          [today]: {
+            ...todayEntry,
+            lectures: todayEntry.lectures + 1,
+          },
+        },
+      };
+    });
   }, []);
 
   const setLastSession = useCallback((session: LastSession) => {
@@ -203,10 +300,28 @@ export function useStudyStore() {
     if (typeof parsed !== 'object' || parsed === null) {
       throw new Error('无效的备份文件');
     }
+    const attempts = parsed.attempts ?? {};
+    const existingDaily = parsed.dailyActivity;
+    const dailyActivity =
+      existingDaily && Object.keys(existingDaily).length > 0
+        ? existingDaily
+        : Object.keys(attempts).length > 0
+        ? backfillDailyActivity(attempts)
+        : {};
+
     setState({
       ...DEFAULT_STATE,
       ...parsed,
-      attempts: parsed.attempts ?? {},
+      version: 2,
+      examDate:
+        typeof parsed.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.examDate)
+          ? parsed.examDate
+          : DEFAULT_EXAM_DATE,
+      examLabel:
+        typeof parsed.examLabel === 'string' && parsed.examLabel.trim()
+          ? parsed.examLabel.trim()
+          : DEFAULT_EXAM_LABEL,
+      attempts,
       wrongIds: Array.isArray(parsed.wrongIds) ? parsed.wrongIds : [],
       bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
       mastery: parsed.mastery ?? {},
@@ -214,6 +329,8 @@ export function useStudyStore() {
       setPositions: parsed.setPositions ?? {},
       quizBestScores: parsed.quizBestScores ?? {},
       readLectures: Array.isArray(parsed.readLectures) ? parsed.readLectures : [],
+      dailyActivity,
+      lectureReadDays: parsed.lectureReadDays ?? {},
     });
   }, []);
 
@@ -222,6 +339,8 @@ export function useStudyStore() {
       ...DEFAULT_STATE,
       theme: prev.theme,
       fontScale: prev.fontScale,
+      examDate: prev.examDate,
+      examLabel: prev.examLabel,
     }));
   }, []);
 
@@ -229,6 +348,7 @@ export function useStudyStore() {
     state,
     setTheme,
     setFontScale,
+    setExamGoal,
     recordAttempt,
     removeWrongId,
     toggleBookmark,

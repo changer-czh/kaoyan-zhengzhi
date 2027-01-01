@@ -16,6 +16,9 @@ interface QuizRunnerProps {
   questions: Question[];
   initialMode: StudyMode;
   initialIndex?: number;
+  sheetOpen: boolean;
+  onOpenSheet: () => void;
+  onCloseSheet: () => void;
   state: StudyState;
   onBack: () => void;
   onRecordAttempt: (questionId: string, selected: OptionKey[], isCorrect: boolean) => void;
@@ -51,6 +54,9 @@ export function QuizRunner({
   questions,
   initialMode,
   initialIndex = 0,
+  sheetOpen,
+  onOpenSheet,
+  onCloseSheet,
   state,
   onBack,
   onRecordAttempt,
@@ -73,7 +79,6 @@ export function QuizRunner({
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
   const [examSubmitted, setExamSubmitted] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const startedAtRef = useRef<number>(Date.now());
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -383,7 +388,7 @@ export function QuizRunner({
           <button
             type="button"
             className="icon-btn"
-            onClick={() => setSheetOpen(true)}
+            onClick={onOpenSheet}
             aria-label="打开答题卡"
           >
             <Grid3X3 size={17} />
@@ -633,7 +638,7 @@ export function QuizRunner({
       {sheetOpen && (
         <div
           className="sheet-backdrop"
-          onClick={() => setSheetOpen(false)}
+          onClick={onCloseSheet}
           role="dialog"
           aria-modal="true"
           aria-label="答题卡"
@@ -644,7 +649,7 @@ export function QuizRunner({
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setSheetOpen(false)}
+                onClick={onCloseSheet}
                 aria-label="关闭答题卡"
               >
                 <X size={19} />
@@ -674,7 +679,7 @@ export function QuizRunner({
                     className={cls}
                     onClick={() => {
                       setIndex(i);
-                      setSheetOpen(false);
+                      onCloseSheet();
                     }}
                   >
                     {i + 1}

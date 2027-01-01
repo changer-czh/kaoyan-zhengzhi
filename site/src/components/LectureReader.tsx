@@ -4,6 +4,9 @@ import { LECTURE_NOTES, type LectureNote } from '../data';
 
 interface LectureReaderProps {
   lecture: LectureNote;
+  lightboxOpen: boolean;
+  onOpenLightbox: () => void;
+  onCloseLightbox: () => void;
   onBack: () => void;
   onMarkRead: (lectureId: string) => void;
   onGoPractice: (checkpointId: string) => void;
@@ -12,6 +15,9 @@ interface LectureReaderProps {
 
 export function LectureReader({
   lecture,
+  lightboxOpen,
+  onOpenLightbox,
+  onCloseLightbox,
   onBack,
   onMarkRead,
   onGoPractice,
@@ -22,6 +28,12 @@ export function LectureReader({
   const [openPrompts, setOpenPrompts] = useState<Set<string>>(new Set());
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption: string } | null>(null);
   const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    if (!lightboxOpen) {
+      setLightboxImg(null);
+    }
+  }, [lightboxOpen]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -219,6 +231,7 @@ export function LectureReader({
               onClick={() => {
                 setZoom(1);
                 setLightboxImg(img);
+                onOpenLightbox();
               }}
             >
               <img src={`${base}${img.src}`} alt={img.caption} loading="lazy" />
@@ -254,7 +267,7 @@ export function LectureReader({
         </button>
       </footer>
 
-      {lightboxImg && (
+      {lightboxOpen && lightboxImg && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="原版讲义大图">
           <div className="lightbox-bar">
             <span>{lightboxImg.caption}</span>
@@ -278,7 +291,7 @@ export function LectureReader({
               <button
                 type="button"
                 aria-label="关闭"
-                onClick={() => setLightboxImg(null)}
+                onClick={onCloseLightbox}
                 style={{ color: '#e7e2d8', padding: 4 }}
               >
                 <X size={20} />

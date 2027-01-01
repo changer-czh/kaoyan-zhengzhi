@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CONTENT_SUMMARY, CONTENT_VERSION, UPDATED_AT, type FontScale, type ThemeMode } from '../data';
 import type { StudyState } from '../store/useStudyStore';
 
@@ -6,6 +6,7 @@ interface SettingsSheetProps {
   state: StudyState;
   onSetTheme: (theme: ThemeMode) => void;
   onSetFontScale: (scale: FontScale) => void;
+  onSetExamGoal: (examDate: string, examLabel: string) => void;
   onExport: () => string;
   onImport: (json: string) => void;
   onReset: () => void;
@@ -16,6 +17,7 @@ export function SettingsSheet({
   state,
   onSetTheme,
   onSetFontScale,
+  onSetExamGoal,
   onExport,
   onImport,
   onReset,
@@ -23,6 +25,13 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [draftLabel, setDraftLabel] = useState(state.examLabel);
+  const [draftDate, setDraftDate] = useState(state.examDate);
+
+  useEffect(() => {
+    setDraftLabel(state.examLabel);
+    setDraftDate(state.examDate);
+  }, [state.examLabel, state.examDate]);
 
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
@@ -49,6 +58,41 @@ export function SettingsSheet({
           <h1 className="home-title">设置</h1>
         </div>
       </header>
+
+      <section className="settings-group">
+        <h2 className="settings-group-title">考研倒计时设置</h2>
+        <div className="exam-form">
+          <div className="exam-form-row">
+            <span className="exam-form-label">目标名称</span>
+            <input
+              type="text"
+              className="inline-input text"
+              value={draftLabel}
+              placeholder="如 2028 考研初试"
+              onChange={(e) => setDraftLabel(e.target.value)}
+            />
+          </div>
+          <div className="exam-form-row">
+            <span className="exam-form-label">初试日期</span>
+            <input
+              type="date"
+              className="inline-input date"
+              value={draftDate}
+              onChange={(e) => setDraftDate(e.target.value)}
+            />
+            <button
+              type="button"
+              className="text-action primary"
+              onClick={() => {
+                onSetExamGoal(draftDate, draftLabel);
+                showToast('倒计时目标已更新');
+              }}
+            >
+              保存
+            </button>
+          </div>
+        </div>
+      </section>
 
       <section className="settings-group">
         <h2 className="settings-group-title">纸感与排版</h2>

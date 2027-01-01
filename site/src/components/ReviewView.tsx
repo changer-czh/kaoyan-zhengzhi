@@ -1,5 +1,6 @@
+import { Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { QUESTION_MAP, type Question } from '../data';
+import { LECTURE_MAP, QUESTION_MAP, SUBJECTS, type Question } from '../data';
 import type { StudyState } from '../store/useStudyStore';
 
 interface ReviewViewProps {
@@ -20,20 +21,32 @@ export function ReviewView({
 }: ReviewViewProps) {
   const [tab, setTab] = useState<ReviewTab>('wrong');
   const [filter, setFilter] = useState<FilterKind>('all');
+  const [query, setQuery] = useState('');
 
   const sourceIds = tab === 'wrong' ? state.wrongIds : state.bookmarks;
+  const trimmed = query.trim().toLowerCase();
+
+  const subjectNameMap = useMemo(
+    () => Object.fromEntries(SUBJECTS.map((s) => [s.id, s.shortName])),
+    []
+  );
 
   const filteredQuestions = useMemo(() => {
     const list = sourceIds
       .map((id) => QUESTION_MAP[id])
       .filter((q): q is Question => Boolean(q));
     return list.filter((q) => {
-      if (filter === 'multiple') return q.type === 'multiple';
-      if (filter === 'real') return q.isRealExam;
-      if (filter === 'unfamiliar') return state.mastery[q.id] === 'unfamiliar';
+      if (filter === 'multiple' && q.type !== 'multiple') return false;
+      if (filter === 'real' && !q.isRealExam) return false;
+      if (filter === 'unfamiliar' && state.mastery[q.id] !== 'unfamiliar') return false;
+      if (trimmed) {
+        const lecture = LECTURE_MAP[q.lectureId];
+        const hay = `${subjectNameMap[q.subject] ?? ''} ${lecture?.code ?? ''} ${lecture?.title ?? ''} ${q.examTag ?? ''} ${q.stem}`.toLowerCase();
+        if (!hay.includes(trimmed)) return false;
+      }
       return true;
     });
-  }, [sourceIds, filter, state.mastery]);
+  }, [sourceIds, filter, state.mastery, trimmed, subjectNameMap]);
 
   return (
     <main className="page-container">
@@ -64,6 +77,29 @@ export function ReviewView({
           收藏夹（{state.bookmarks.length}）
         </button>
       </div>
+
+      {sourceIds.length > 0 && (
+        <div className="search-bar compact">
+          <Search size={15} color="var(--ink-tertiary)" />
+          <input
+            type="search"
+            className="search-input"
+            placeholder="按考点编号、学科或题干筛选…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => setQuery('')}
+              style={{ color: 'var(--ink-tertiary)', display: 'flex' }}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="filter-row">
         <div className="filter-links">
@@ -105,10 +141,10 @@ export function ReviewView({
       {filteredQuestions.length === 0 ? (
         <div className="empty-state">
           {tab === 'wrong'
-            ? filter === 'all'
+            ? filter === 'all' && !trimmed
               ? '目前还没有错题。\n去基础预习或周测练一组题，答错会自动收在这里。'
               : '该筛选条件下暂无错题。'
-            : filter === 'all'
+            : filter === 'all' && !trimmed
             ? '还没有收藏题目。\n刷题时点底部星标即可收入这里。'
             : '该筛选条件下暂无收藏。'}
         </div>
@@ -116,6 +152,8 @@ export function ReviewView({
         <div className="toc-list">
           {filteredQuestions.map((q) => {
             const mastery = state.mastery[q.id];
+            const lecture = LECTURE_MAP[q.lectureId];
+            const sourceLabel = `${subjectNameMap[q.subject] ?? ''} ${lecture?.code ?? ''}`.trim();
             return (
               <div key={q.id} className="toc-row">
                 <div className={`toc-code${q.isRealExam ? ' quiz' : ''}`}>
@@ -131,6 +169,7 @@ export function ReviewView({
                       {q.stem.length > 68 ? `${q.stem.slice(0, 68)}…` : q.stem}
                     </h3>
                     <div className="toc-sub">
+                      {sourceLabel && <span className="source-tag">{sourceLabel}</span>}
                       {q.isRealExam && <span className="warn-text">★ {q.examTag ?? '真题'}</span>}
                       <span>答案 {q.answer.join('')}</span>
                       {mastery === 'unfamiliar' && <span className="warn-text">生疏</span>}

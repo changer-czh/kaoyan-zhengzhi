@@ -57,6 +57,8 @@ export interface QuestionSet {
   kind: 'checkpoint' | 'quiz';
   subject: SubjectId;
   code: string;
+  chapter?: string;
+  stage?: string;
   title: string;
   subtitle: string;
   date?: string;

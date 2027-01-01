@@ -16,6 +16,12 @@
   --hairline: rgba(38, 35, 30, 0.08);
   --hairline-strong: rgba(38, 35, 30, 0.14);
 
+  --heat-0: rgba(38, 35, 30, 0.055);
+  --heat-1: rgba(42, 100, 86, 0.22);
+  --heat-2: rgba(42, 100, 86, 0.45);
+  --heat-3: rgba(42, 100, 86, 0.7);
+  --heat-4: #2a6456;
+
   --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 
@@ -43,6 +49,12 @@
   --cloak-ink: transparent;
   --hairline: rgba(231, 226, 216, 0.08);
   --hairline-strong: rgba(231, 226, 216, 0.14);
+
+  --heat-0: rgba(231, 226, 216, 0.07);
+  --heat-1: rgba(91, 163, 142, 0.25);
+  --heat-2: rgba(91, 163, 142, 0.48);
+  --heat-3: rgba(91, 163, 142, 0.72);
+  --heat-4: #5ba38e;
 }
 
 [data-font-scale="sm"] {

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav, type NavTab } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { LectureReader } from './components/LectureReader';
 import { NotesIndexView } from './components/NotesIndexView';
+import { QuizHubView } from './components/QuizHubView';
 import { QuizRunner } from './components/QuizRunner';
 import { ReviewView } from './components/ReviewView';
 import { SettingsSheet } from './components/SettingsSheet';
@@ -16,7 +17,7 @@ import {
 } from './data';
 import { useStudyStore } from './store/useStudyStore';
 
-type OverlayView =
+type OverlaySnapshot =
   | { kind: 'none' }
   | { kind: 'lecture'; lectureId: string }
   | {
@@ -24,23 +25,179 @@ type OverlayView =
       title: string;
       setId?: string;
       isQuizExam?: boolean;
-      questions: Question[];
+      questionIds: string[];
       mode: StudyMode;
       startIndex: number;
     };
 
+type ModalKind = 'lightbox' | 'sheet' | null;
+
+interface HistoryRouteState {
+  __kyNav: true;
+  depth: number;
+  tab: NavTab;
+  overlay: OverlaySnapshot;
+  modal: ModalKind;
+}
+
+const VALID_TABS: NavTab[] = ['home', 'notes', 'quizzes', 'review', 'settings'];
+
+function isValidRouteState(raw: unknown): raw is HistoryRouteState {
+  if (!raw || typeof raw !== 'object') return false;
+  const candidate = raw as Partial<HistoryRouteState>;
+  return (
+    candidate.__kyNav === true &&
+    typeof candidate.depth === 'number' &&
+    VALID_TABS.includes(candidate.tab as NavTab) &&
+    candidate.overlay !== undefined &&
+    typeof candidate.overlay === 'object'
+  );
+}
+
+function overlayKey(ov: OverlaySnapshot): string {
+  return JSON.stringify(ov);
+}
+
 export function App() {
   const store = useStudyStore();
   const [tab, setTab] = useState<NavTab>('home');
-  const [overlay, setOverlay] = useState<OverlayView>({ kind: 'none' });
+  const [overlay, setOverlay] = useState<OverlaySnapshot>({ kind: 'none' });
+  const [modal, setModal] = useState<ModalKind>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [updateWaiting, setUpdateWaiting] = useState<ServiceWorker | null>(null);
+
   const toastTimerRef = useRef<number | null>(null);
+  const navDepthRef = useRef<number>(0);
+  const tabRef = useRef<NavTab>('home');
+  const overlayRef = useRef<OverlaySnapshot>({ kind: 'none' });
+  const modalRef = useRef<ModalKind>(null);
+
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
+  useEffect(() => {
+    overlayRef.current = overlay;
+  }, [overlay]);
+  useEffect(() => {
+    modalRef.current = modal;
+  }, [modal]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 1900);
+  }, []);
+
+  // Initialize History API root state & sync back-button navigation
+  useEffect(() => {
+    const rootState: HistoryRouteState = {
+      __kyNav: true,
+      depth: 0,
+      tab: 'home',
+      overlay: { kind: 'none' },
+      modal: null,
+    };
+    window.history.replaceState(rootState, '');
+    navDepthRef.current = 0;
+
+    const handlePopState = (event: PopStateEvent) => {
+      const next: HistoryRouteState = isValidRouteState(event.state)
+        ? event.state
+        : rootState;
+      navDepthRef.current = next.depth;
+      setTab(next.tab);
+      setModal(next.modal ?? null);
+      if (overlayKey(overlayRef.current) !== overlayKey(next.overlay)) {
+        setOverlay(next.overlay);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const pushRoute = useCallback(
+    (nextTab: NavTab, nextOverlay: OverlaySnapshot, nextModal: ModalKind = null) => {
+      const nextDepth = navDepthRef.current + 1;
+      const routeState: HistoryRouteState = {
+        __kyNav: true,
+        depth: nextDepth,
+        tab: nextTab,
+        overlay: nextOverlay,
+        modal: nextModal,
+      };
+      window.history.pushState(routeState, '');
+      navDepthRef.current = nextDepth;
+      setTab(nextTab);
+      setOverlay(nextOverlay);
+      setModal(nextModal);
+    },
+    []
+  );
+
+  const replaceRoute = useCallback(
+    (nextTab: NavTab, nextOverlay: OverlaySnapshot, nextModal: ModalKind = null) => {
+      const routeState: HistoryRouteState = {
+        __kyNav: true,
+        depth: navDepthRef.current,
+        tab: nextTab,
+        overlay: nextOverlay,
+        modal: nextModal,
+      };
+      window.history.replaceState(routeState, '');
+      setTab(nextTab);
+      setOverlay(nextOverlay);
+      setModal(nextModal);
+    },
+    []
+  );
+
+  const handleBack = useCallback(() => {
+    if (navDepthRef.current > 0) {
+      window.history.back();
+    } else {
+      setModal(null);
+      setOverlay({ kind: 'none' });
+      setTab('home');
+    }
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (nextTab: NavTab) => {
+      if (nextTab === tabRef.current && overlayRef.current.kind === 'none') return;
+      if (nextTab === 'home') {
+        if (navDepthRef.current === 1 && overlayRef.current.kind === 'none') {
+          window.history.back();
+        } else {
+          replaceRoute('home', { kind: 'none' }, null);
+          navDepthRef.current = 0;
+        }
+        return;
+      }
+      if (tabRef.current === 'home' && navDepthRef.current === 0) {
+        pushRoute(nextTab, { kind: 'none' }, null);
+      } else {
+        replaceRoute(nextTab, { kind: 'none' }, null);
+      }
+    },
+    [pushRoute, replaceRoute]
+  );
+
+  const openModal = useCallback(
+    (kind: Exclude<ModalKind, null>) => {
+      if (modalRef.current === kind) return;
+      pushRoute(tabRef.current, overlayRef.current, kind);
+    },
+    [pushRoute]
+  );
+
+  const closeModal = useCallback(() => {
+    if (modalRef.current === null) return;
+    if (navDepthRef.current > 0) {
+      window.history.back();
+    } else {
+      setModal(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -73,9 +230,9 @@ export function App() {
         label: `马原 ${lecture.code} · ${lecture.title}`,
         sublabel: '继续阅读讲义',
       });
-      setOverlay({ kind: 'lecture', lectureId });
+      pushRoute(tabRef.current, { kind: 'lecture', lectureId }, null);
     },
-    [store]
+    [store, pushRoute]
   );
 
   const openSet = useCallback(
@@ -94,41 +251,66 @@ export function App() {
         mode: chosenMode,
       });
 
-      setOverlay({
-        kind: 'quiz',
-        title: set.kind === 'quiz' ? set.title : `马原 ${set.code}`,
-        setId: set.id,
-        isQuizExam: set.kind === 'quiz',
-        questions: set.questions,
-        mode: chosenMode,
-        startIndex: index,
-      });
+      pushRoute(
+        tabRef.current,
+        {
+          kind: 'quiz',
+          title: set.kind === 'quiz' ? set.title : `马原 ${set.code}`,
+          setId: set.id,
+          isQuizExam: set.kind === 'quiz',
+          questionIds: set.questions.map((q) => q.id),
+          mode: chosenMode,
+          startIndex: index,
+        },
+        null
+      );
     },
-    [store]
+    [store, pushRoute]
   );
 
-  const openSingleQuestion = useCallback((questionId: string) => {
-    const q = QUESTION_MAP[questionId];
-    if (!q) return;
-    setOverlay({
-      kind: 'quiz',
-      title: '单题详情',
-      questions: [q],
-      mode: 'memorize',
-      startIndex: 0,
-    });
-  }, []);
+  const openSingleQuestion = useCallback(
+    (questionId: string) => {
+      const q = QUESTION_MAP[questionId];
+      if (!q) return;
+      pushRoute(
+        tabRef.current,
+        {
+          kind: 'quiz',
+          title: '单题详情',
+          questionIds: [q.id],
+          mode: 'memorize',
+          startIndex: 0,
+        },
+        null
+      );
+    },
+    [pushRoute]
+  );
 
-  const openPracticeList = useCallback((title: string, questions: Question[]) => {
-    if (questions.length === 0) return;
-    setOverlay({
-      kind: 'quiz',
-      title,
-      questions,
-      mode: 'practice',
-      startIndex: 0,
-    });
-  }, []);
+  const openPracticeList = useCallback(
+    (title: string, questions: Question[]) => {
+      if (questions.length === 0) return;
+      pushRoute(
+        tabRef.current,
+        {
+          kind: 'quiz',
+          title,
+          questionIds: questions.map((q) => q.id),
+          mode: 'practice',
+          startIndex: 0,
+        },
+        null
+      );
+    },
+    [pushRoute]
+  );
+
+  const activeQuizQuestions = useMemo(() => {
+    if (overlay.kind !== 'quiz') return [];
+    return overlay.questionIds
+      .map((id) => QUESTION_MAP[id])
+      .filter((q): q is Question => Boolean(q));
+  }, [overlay]);
 
   return (
     <div className="app-shell">
@@ -137,22 +319,28 @@ export function App() {
       {overlay.kind === 'lecture' && LECTURE_MAP[overlay.lectureId] ? (
         <LectureReader
           lecture={LECTURE_MAP[overlay.lectureId]}
-          onBack={() => setOverlay({ kind: 'none' })}
+          lightboxOpen={modal === 'lightbox'}
+          onOpenLightbox={() => openModal('lightbox')}
+          onCloseLightbox={closeModal}
+          onBack={handleBack}
           onMarkRead={store.markLectureRead}
           onGoPractice={(cpId) => openSet(cpId, 'practice', 0)}
           onOpenLecture={openLecture}
         />
       ) : overlay.kind === 'quiz' ? (
         <QuizRunner
-          key={`${overlay.setId ?? overlay.title}-${overlay.questions.length}-${overlay.mode}`}
+          key={`${overlay.setId ?? overlay.title}-${overlay.questionIds.join(',')}-${overlay.mode}`}
           title={overlay.title}
           setId={overlay.setId}
           isQuizExam={overlay.isQuizExam}
-          questions={overlay.questions}
+          questions={activeQuizQuestions}
           initialMode={overlay.mode}
           initialIndex={overlay.startIndex}
+          sheetOpen={modal === 'sheet'}
+          onOpenSheet={() => openModal('sheet')}
+          onCloseSheet={closeModal}
           state={store.state}
-          onBack={() => setOverlay({ kind: 'none' })}
+          onBack={handleBack}
           onRecordAttempt={store.recordAttempt}
           onToggleBookmark={store.toggleBookmark}
           onSetMastery={store.setMastery}
@@ -171,7 +359,8 @@ export function App() {
               state={store.state}
               onOpenLecture={openLecture}
               onOpenSet={openSet}
-              onOpenReview={() => setTab('review')}
+              onOpenReview={() => handleSelectTab('review')}
+              onSetExamGoal={store.setExamGoal}
             />
           )}
           {tab === 'notes' && (
@@ -180,6 +369,9 @@ export function App() {
               onOpenLecture={openLecture}
               onOpenSingleQuestion={openSingleQuestion}
             />
+          )}
+          {tab === 'quizzes' && (
+            <QuizHubView state={store.state} onOpenSet={openSet} />
           )}
           {tab === 'review' && (
             <ReviewView
@@ -197,13 +389,14 @@ export function App() {
               state={store.state}
               onSetTheme={store.setTheme}
               onSetFontScale={store.setFontScale}
+              onSetExamGoal={store.setExamGoal}
               onExport={store.exportData}
               onImport={store.importData}
               onReset={store.resetProgress}
               showToast={showToast}
             />
           )}
-          <BottomNav active={tab} onChange={setTab} />
+          <BottomNav active={tab} onChange={handleSelectTab} />
         </>
       )}
 
