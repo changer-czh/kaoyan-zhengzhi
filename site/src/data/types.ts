@@ -71,3 +71,11 @@ export type MasteryLevel = 'unfamiliar' | 'vague' | 'mastered';
 export type StudyMode = 'memorize' | 'practice' | 'exam';
 export type FontScale = 'sm' | 'md' | 'lg';
 export type ThemeMode = 'light' | 'dark';
+export type PaletteId =
+  | 'yanhong'
+  | 'luozi'
+  | 'xingtian'
+  | 'juanfen'
+  | 'jiaocheng'
+  | 'wuzi'
+  | 'suzhi';

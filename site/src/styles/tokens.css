@@ -1,8 +1,392 @@
 :root {
+  /* Default: Yanhong · Chenlv (胭红 · 沉绿) */
+  --pal-a-rgb: 204, 51, 85;
+  --pal-b-rgb: 55, 124, 137;
+
+  --bg-canvas: #fcf8f9;
+  --bg-surface: rgba(255, 255, 255, 0.78);
+  --bg-surface-solid: #ffffff;
+  --bg-subtle: rgba(204, 51, 85, 0.065);
+  --bg-nav: rgba(252, 248, 249, 0.86);
+
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 8% 4%, rgba(204, 51, 85, 0.11) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 92% 96%, rgba(55, 124, 137, 0.14) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 40% at 82% 24%, rgba(55, 124, 137, 0.06) 0%, transparent 60%);
+
+  --ink-primary: #221d21;
+  --ink-secondary: #5c5156;
+  --ink-tertiary: #8d8086;
+
+  --accent-seal: #c83052;
+  --accent-seal-soft: rgba(204, 51, 85, 0.10);
+  --accent-jade: #2e6e7a;
+  --accent-jade-soft: rgba(55, 124, 137, 0.12);
+  --highlight-mark: rgba(204, 51, 85, 0.14);
+  --cloak-bg: #e7d8dd;
+  --cloak-ink: transparent;
+
+  --feedback-wrong: #c93b4b;
+  --feedback-wrong-soft: rgba(201, 59, 75, 0.10);
+
+  --hairline: rgba(34, 29, 33, 0.075);
+  --hairline-strong: rgba(34, 29, 33, 0.13);
+
+  --heat-0: rgba(55, 124, 137, 0.08);
+  --heat-1: rgba(55, 124, 137, 0.24);
+  --heat-2: rgba(55, 124, 137, 0.46);
+  --heat-3: rgba(55, 124, 137, 0.72);
+  --heat-4: #377c89;
+
+  /* Liquid Glass Dock variables */
+  --dock-bg: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.34) 52%,
+    rgba(255, 255, 255, 0.54) 100%
+  );
+  --dock-rim: rgba(255, 255, 255, 0.74);
+  --dock-specular-top: rgba(255, 255, 255, 0.96);
+  --dock-specular-bottom: rgba(var(--pal-b-rgb), 0.12);
+  --dock-shadow:
+    0 12px 32px rgba(var(--pal-b-rgb), 0.15),
+    0 3px 10px rgba(0, 0, 0, 0.06);
+  --dock-pill-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(var(--pal-a-rgb), 0.13) 100%
+  );
+  --dock-pill-shadow:
+    0 2px 10px rgba(var(--pal-a-rgb), 0.18),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96);
+  --dock-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, transparent 55%);
+
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  --text-body: 16.5px;
+  --text-stem: 17px;
+  --leading-body: 1.82;
+  --max-width: 720px;
+  --nav-height: 62px;
+}
+
+/* Base Dark Mode overrides */
+[data-theme="dark"] {
+  --bg-canvas: #151214;
+  --bg-surface: rgba(31, 27, 30, 0.78);
+  --bg-surface-solid: #201c1f;
+  --bg-subtle: rgba(255, 255, 255, 0.065);
+  --bg-nav: rgba(21, 18, 20, 0.84);
+
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 8% 4%, rgba(var(--pal-a-rgb), 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 92% 96%, rgba(var(--pal-b-rgb), 0.16) 0%, transparent 65%);
+
+  --ink-primary: #ece7eb;
+  --ink-secondary: #aaa0a7;
+  --ink-tertiary: #796f76;
+
+  --accent-seal: #f06584;
+  --accent-seal-soft: rgba(240, 101, 132, 0.16);
+  --accent-jade: #69b8c6;
+  --accent-jade-soft: rgba(105, 184, 198, 0.16);
+  --highlight-mark: rgba(240, 101, 132, 0.22);
+  --cloak-bg: #3b3237;
+
+  --feedback-wrong: #eb6f7d;
+  --feedback-wrong-soft: rgba(235, 111, 125, 0.16);
+
+  --hairline: rgba(236, 231, 235, 0.08);
+  --hairline-strong: rgba(236, 231, 235, 0.14);
+
+  --heat-0: rgba(236, 231, 235, 0.075);
+  --heat-1: rgba(105, 184, 198, 0.25);
+  --heat-2: rgba(105, 184, 198, 0.48);
+  --heat-3: rgba(105, 184, 198, 0.72);
+  --heat-4: #69b8c6;
+
+  --dock-bg: linear-gradient(
+    155deg,
+    rgba(48, 44, 52, 0.66) 0%,
+    rgba(26, 24, 30, 0.46) 55%,
+    rgba(42, 39, 46, 0.58) 100%
+  );
+  --dock-rim: rgba(255, 255, 255, 0.18);
+  --dock-specular-top: rgba(255, 255, 255, 0.30);
+  --dock-specular-bottom: rgba(0, 0, 0, 0.45);
+  --dock-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.46),
+    0 3px 10px rgba(0, 0, 0, 0.26);
+  --dock-pill-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(var(--pal-a-rgb), 0.26) 100%
+  );
+  --dock-pill-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.28);
+  --dock-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, transparent 55%);
+}
+
+/* ===========================
+   2. Luozi · Zanglan (萝紫 · 藏蓝)
+   RGB(133,124,204) / RGB(82,105,187)
+   =========================== */
+[data-palette="luozi"] {
+  --pal-a-rgb: 133, 124, 204;
+  --pal-b-rgb: 82, 105, 187;
+  --bg-canvas: #f7f8fd;
+  --bg-subtle: rgba(82, 105, 187, 0.075);
+  --bg-nav: rgba(247, 248, 253, 0.86);
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 10% 4%, rgba(133, 124, 204, 0.15) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 90% 96%, rgba(82, 105, 187, 0.16) 0%, transparent 64%),
+    radial-gradient(ellipse 50% 40% at 85% 20%, rgba(133, 124, 204, 0.08) 0%, transparent 60%);
+  --ink-primary: #1d1f2b;
+  --ink-secondary: #50536b;
+  --ink-tertiary: #81849c;
+  --accent-seal: #5269bb;
+  --accent-seal-soft: rgba(82, 105, 187, 0.11);
+  --accent-jade: #6c62b8;
+  --accent-jade-soft: rgba(133, 124, 204, 0.14);
+  --highlight-mark: rgba(133, 124, 204, 0.22);
+  --cloak-bg: #dad8ee;
+  --heat-0: rgba(82, 105, 187, 0.08);
+  --heat-1: rgba(82, 105, 187, 0.24);
+  --heat-2: rgba(82, 105, 187, 0.46);
+  --heat-3: rgba(82, 105, 187, 0.72);
+  --heat-4: #5269bb;
+}
+
+[data-palette="luozi"][data-theme="dark"] {
+  --bg-canvas: #12131a;
+  --bg-surface: rgba(26, 28, 40, 0.78);
+  --bg-surface-solid: #1c1e2b;
+  --bg-nav: rgba(18, 19, 26, 0.84);
+  --ink-primary: #e7e8f3;
+  --ink-secondary: #9fa2ba;
+  --ink-tertiary: #6e728a;
+  --accent-seal: #8ea2ee;
+  --accent-seal-soft: rgba(142, 162, 238, 0.17);
+  --accent-jade: #aba2eb;
+  --accent-jade-soft: rgba(171, 162, 235, 0.17);
+  --highlight-mark: rgba(133, 124, 204, 0.28);
+  --cloak-bg: #323449;
+  --heat-1: rgba(142, 162, 238, 0.25);
+  --heat-2: rgba(142, 162, 238, 0.48);
+  --heat-3: rgba(142, 162, 238, 0.72);
+  --heat-4: #8ea2ee;
+}
+
+/* ===========================
+   3. Xingtian · Helv (杏田 · 禾绿)
+   RGB(242,181,133) / RGB(73,149,100)
+   =========================== */
+[data-palette="xingtian"] {
+  --pal-a-rgb: 242, 181, 133;
+  --pal-b-rgb: 73, 149, 100;
+  --bg-canvas: #fcf9f4;
+  --bg-subtle: rgba(242, 181, 133, 0.14);
+  --bg-nav: rgba(252, 249, 244, 0.86);
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 10% 4%, rgba(242, 181, 133, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 90% 96%, rgba(73, 149, 100, 0.16) 0%, transparent 64%);
+  --ink-primary: #22231e;
+  --ink-secondary: #585b50;
+  --ink-tertiary: #888b7f;
+  --accent-seal: #c97132;
+  --accent-seal-soft: rgba(242, 181, 133, 0.24);
+  --accent-jade: #3c8657;
+  --accent-jade-soft: rgba(73, 149, 100, 0.13);
+  --highlight-mark: rgba(242, 181, 133, 0.36);
+  --cloak-bg: #ebd8c5;
+  --heat-0: rgba(73, 149, 100, 0.08);
+  --heat-1: rgba(73, 149, 100, 0.25);
+  --heat-2: rgba(73, 149, 100, 0.48);
+  --heat-3: rgba(73, 149, 100, 0.72);
+  --heat-4: #499564;
+}
+
+[data-palette="xingtian"][data-theme="dark"] {
+  --bg-canvas: #141512;
+  --bg-surface: rgba(29, 31, 26, 0.78);
+  --bg-surface-solid: #1e201b;
+  --bg-nav: rgba(20, 21, 18, 0.84);
+  --ink-primary: #eaebe4;
+  --ink-secondary: #a4a79a;
+  --ink-tertiary: #73766a;
+  --accent-seal: #f0b17f;
+  --accent-seal-soft: rgba(242, 181, 133, 0.16);
+  --accent-jade: #74c28e;
+  --accent-jade-soft: rgba(116, 194, 142, 0.16);
+  --highlight-mark: rgba(242, 181, 133, 0.22);
+  --cloak-bg: #3b362d;
+  --heat-1: rgba(116, 194, 142, 0.25);
+  --heat-2: rgba(116, 194, 142, 0.48);
+  --heat-3: rgba(116, 194, 142, 0.72);
+  --heat-4: #74c28e;
+}
+
+/* ===========================
+   4. Juanfen · Qinglan (绢粉 · 青蓝)
+   RGB(227,137,163) / RGB(27,89,171)
+   =========================== */
+[data-palette="juanfen"] {
+  --pal-a-rgb: 227, 137, 163;
+  --pal-b-rgb: 27, 89, 171;
+  --bg-canvas: #faf8fc;
+  --bg-subtle: rgba(27, 89, 171, 0.065);
+  --bg-nav: rgba(250, 248, 252, 0.86);
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 10% 4%, rgba(227, 137, 163, 0.19) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 90% 96%, rgba(27, 89, 171, 0.14) 0%, transparent 65%);
+  --ink-primary: #1c202a;
+  --ink-secondary: #515666;
+  --ink-tertiary: #818799;
+  --accent-seal: #c45074;
+  --accent-seal-soft: rgba(227, 137, 163, 0.20);
+  --accent-jade: #1b59ab;
+  --accent-jade-soft: rgba(27, 89, 171, 0.11);
+  --highlight-mark: rgba(227, 137, 163, 0.26);
+  --cloak-bg: #e8d6df;
+  --heat-0: rgba(27, 89, 171, 0.075);
+  --heat-1: rgba(27, 89, 171, 0.24);
+  --heat-2: rgba(27, 89, 171, 0.46);
+  --heat-3: rgba(27, 89, 171, 0.72);
+  --heat-4: #1b59ab;
+}
+
+[data-palette="juanfen"][data-theme="dark"] {
+  --bg-canvas: #12141a;
+  --bg-surface: rgba(27, 29, 39, 0.78);
+  --bg-surface-solid: #1d1f2a;
+  --bg-nav: rgba(18, 20, 26, 0.84);
+  --ink-primary: #e8e9f2;
+  --ink-secondary: #9fa4b8;
+  --ink-tertiary: #6e7388;
+  --accent-seal: #ee97b1;
+  --accent-seal-soft: rgba(227, 137, 163, 0.17);
+  --accent-jade: #6ba0ea;
+  --accent-jade-soft: rgba(107, 160, 234, 0.17);
+  --highlight-mark: rgba(227, 137, 163, 0.24);
+  --cloak-bg: #3b313a;
+  --heat-1: rgba(107, 160, 234, 0.25);
+  --heat-2: rgba(107, 160, 234, 0.48);
+  --heat-3: rgba(107, 160, 234, 0.72);
+  --heat-4: #6ba0ea;
+}
+
+/* ===========================
+   5. Jiaocheng · Helv (椒橙 · 禾绿)
+   RGB(250,131,75) / RGB(24,134,76)
+   =========================== */
+[data-palette="jiaocheng"] {
+  --pal-a-rgb: 250, 131, 75;
+  --pal-b-rgb: 24, 134, 76;
+  --bg-canvas: #fdf8f5;
+  --bg-subtle: rgba(250, 131, 75, 0.10);
+  --bg-nav: rgba(253, 248, 245, 0.86);
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 10% 4%, rgba(250, 131, 75, 0.16) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 90% 96%, rgba(24, 134, 76, 0.14) 0%, transparent 65%);
+  --ink-primary: #241f1c;
+  --ink-secondary: #5c534c;
+  --ink-tertiary: #8d827a;
+  --accent-seal: #dd5f24;
+  --accent-seal-soft: rgba(250, 131, 75, 0.16);
+  --accent-jade: #18864c;
+  --accent-jade-soft: rgba(24, 134, 76, 0.11);
+  --highlight-mark: rgba(250, 131, 75, 0.22);
+  --cloak-bg: #ecd5c7;
+  --heat-0: rgba(24, 134, 76, 0.08);
+  --heat-1: rgba(24, 134, 76, 0.24);
+  --heat-2: rgba(24, 134, 76, 0.46);
+  --heat-3: rgba(24, 134, 76, 0.72);
+  --heat-4: #18864c;
+}
+
+[data-palette="jiaocheng"][data-theme="dark"] {
+  --bg-canvas: #151311;
+  --bg-surface: rgba(31, 28, 25, 0.78);
+  --bg-surface-solid: #201d1a;
+  --bg-nav: rgba(21, 19, 17, 0.84);
+  --ink-primary: #ede7e2;
+  --ink-secondary: #a89f97;
+  --ink-tertiary: #776f68;
+  --accent-seal: #f99768;
+  --accent-seal-soft: rgba(250, 131, 75, 0.18);
+  --accent-jade: #57c288;
+  --accent-jade-soft: rgba(87, 194, 136, 0.16);
+  --highlight-mark: rgba(250, 131, 75, 0.24);
+  --cloak-bg: #3d332c;
+  --heat-1: rgba(87, 194, 136, 0.25);
+  --heat-2: rgba(87, 194, 136, 0.48);
+  --heat-3: rgba(87, 194, 136, 0.72);
+  --heat-4: #57c288;
+}
+
+/* ===========================
+   6. Wuzi · Qingxi (雾紫 · 青溪)
+   RGB(183,151,235) / RGB(82,182,158)
+   =========================== */
+[data-palette="wuzi"] {
+  --pal-a-rgb: 183, 151, 235;
+  --pal-b-rgb: 82, 182, 158;
+  --bg-canvas: #f9f7fd;
+  --bg-subtle: rgba(183, 151, 235, 0.12);
+  --bg-nav: rgba(249, 247, 253, 0.86);
+  --ambient-wash:
+    radial-gradient(ellipse 85% 55% at 10% 4%, rgba(183, 151, 235, 0.20) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 60% at 90% 96%, rgba(82, 182, 158, 0.16) 0%, transparent 64%);
+  --ink-primary: #201e29;
+  --ink-secondary: #545063;
+  --ink-tertiary: #847f94;
+  --accent-seal: #7854c9;
+  --accent-seal-soft: rgba(183, 151, 235, 0.20);
+  --accent-jade: #288d76;
+  --accent-jade-soft: rgba(82, 182, 158, 0.14);
+  --highlight-mark: rgba(183, 151, 235, 0.28);
+  --cloak-bg: #e0d6f0;
+  --heat-0: rgba(82, 182, 158, 0.09);
+  --heat-1: rgba(82, 182, 158, 0.26);
+  --heat-2: rgba(82, 182, 158, 0.48);
+  --heat-3: rgba(82, 182, 158, 0.74);
+  --heat-4: #369c84;
+}
+
+[data-palette="wuzi"][data-theme="dark"] {
+  --bg-canvas: #131218;
+  --bg-surface: rgba(29, 27, 36, 0.78);
+  --bg-surface-solid: #1e1c26;
+  --bg-nav: rgba(19, 18, 24, 0.84);
+  --ink-primary: #e9e7f1;
+  --ink-secondary: #a29db4;
+  --ink-tertiary: #716c82;
+  --accent-seal: #c2a5f1;
+  --accent-seal-soft: rgba(183, 151, 235, 0.18);
+  --accent-jade: #6bd2b9;
+  --accent-jade-soft: rgba(107, 210, 185, 0.16);
+  --highlight-mark: rgba(183, 151, 235, 0.24);
+  --cloak-bg: #363044;
+  --heat-1: rgba(107, 210, 185, 0.25);
+  --heat-2: rgba(107, 210, 185, 0.48);
+  --heat-3: rgba(107, 210, 185, 0.72);
+  --heat-4: #6bd2b9;
+}
+
+/* ===========================
+   7. Suzhi · Zhusha (素纸 · 朱砂 - Original Classic)
+   =========================== */
+[data-palette="suzhi"] {
+  --pal-a-rgb: 163, 59, 44;
+  --pal-b-rgb: 42, 100, 86;
   --bg-canvas: #f5f1e8;
-  --bg-surface: #fcfbf7;
+  --bg-surface: rgba(252, 251, 247, 0.88);
+  --bg-surface-solid: #fcfbf7;
   --bg-subtle: #ede7da;
-  --bg-nav: rgba(245, 241, 232, 0.92);
+  --bg-nav: rgba(245, 241, 232, 0.90);
+  --ambient-wash: none;
   --ink-primary: #26231e;
   --ink-secondary: #6b6358;
   --ink-tertiary: #9b9285;
@@ -12,31 +396,24 @@
   --accent-jade-soft: rgba(42, 100, 86, 0.10);
   --highlight-mark: rgba(219, 182, 86, 0.28);
   --cloak-bg: #dfd6c3;
-  --cloak-ink: transparent;
+  --feedback-wrong: #a33b2c;
+  --feedback-wrong-soft: rgba(163, 59, 44, 0.09);
   --hairline: rgba(38, 35, 30, 0.08);
   --hairline-strong: rgba(38, 35, 30, 0.14);
-
   --heat-0: rgba(38, 35, 30, 0.055);
   --heat-1: rgba(42, 100, 86, 0.22);
   --heat-2: rgba(42, 100, 86, 0.45);
-  --heat-3: rgba(42, 100, 86, 0.7);
+  --heat-3: rgba(42, 100, 86, 0.70);
   --heat-4: #2a6456;
-
-  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-
-  --text-body: 16.5px;
-  --text-stem: 17px;
-  --leading-body: 1.82;
-  --max-width: 720px;
-  --nav-height: 58px;
 }
 
-[data-theme="dark"] {
+[data-palette="suzhi"][data-theme="dark"] {
   --bg-canvas: #161513;
-  --bg-surface: #1f1d1a;
+  --bg-surface: rgba(31, 29, 26, 0.85);
+  --bg-surface-solid: #1f1d1a;
   --bg-subtle: #2a2723;
-  --bg-nav: rgba(22, 21, 19, 0.92);
+  --bg-nav: rgba(22, 21, 19, 0.88);
+  --ambient-wash: none;
   --ink-primary: #e7e2d8;
   --ink-secondary: #a39a8e;
   --ink-tertiary: #736b61;
@@ -46,10 +423,8 @@
   --accent-jade-soft: rgba(91, 163, 142, 0.14);
   --highlight-mark: rgba(214, 177, 86, 0.22);
   --cloak-bg: #36322b;
-  --cloak-ink: transparent;
-  --hairline: rgba(231, 226, 216, 0.08);
-  --hairline-strong: rgba(231, 226, 216, 0.14);
-
+  --feedback-wrong: #d66655;
+  --feedback-wrong-soft: rgba(214, 102, 85, 0.14);
   --heat-0: rgba(231, 226, 216, 0.07);
   --heat-1: rgba(91, 163, 142, 0.25);
   --heat-2: rgba(91, 163, 142, 0.48);
@@ -57,6 +432,7 @@
   --heat-4: #5ba38e;
 }
 
+/* Font scale overrides */
 [data-font-scale="sm"] {
   --text-body: 15px;
   --text-stem: 15.5px;

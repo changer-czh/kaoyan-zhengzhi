@@ -1,10 +1,20 @@
+import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { CONTENT_SUMMARY, CONTENT_VERSION, UPDATED_AT, type FontScale, type ThemeMode } from '../data';
+import {
+  CONTENT_SUMMARY,
+  CONTENT_VERSION,
+  PALETTES,
+  UPDATED_AT,
+  type FontScale,
+  type PaletteId,
+  type ThemeMode,
+} from '../data';
 import type { StudyState } from '../store/useStudyStore';
 
 interface SettingsSheetProps {
   state: StudyState;
   onSetTheme: (theme: ThemeMode) => void;
+  onSetPalette: (palette: PaletteId) => void;
   onSetFontScale: (scale: FontScale) => void;
   onSetExamGoal: (examDate: string, examLabel: string) => void;
   onExport: () => string;
@@ -16,6 +26,7 @@ interface SettingsSheetProps {
 export function SettingsSheet({
   state,
   onSetTheme,
+  onSetPalette,
   onSetFontScale,
   onSetExamGoal,
   onExport,
@@ -95,11 +106,11 @@ export function SettingsSheet({
       </section>
 
       <section className="settings-group">
-        <h2 className="settings-group-title">纸感与排版</h2>
+        <h2 className="settings-group-title">外观与配色</h2>
         <div className="settings-row">
           <div>
-            <div className="settings-row-label">阅读底色</div>
-            <div className="settings-row-sub">照顾日间与睡前回顾</div>
+            <div className="settings-row-label">明暗模式</div>
+            <div className="settings-row-sub">配合日间通透与夜间微光</div>
           </div>
           <div className="seg-links">
             <button
@@ -107,15 +118,61 @@ export function SettingsSheet({
               className={`seg-link${state.theme === 'light' ? ' active' : ''}`}
               onClick={() => onSetTheme('light')}
             >
-              日间纸感
+              日间通透
             </button>
             <button
               type="button"
               className={`seg-link${state.theme === 'dark' ? ' active' : ''}`}
               onClick={() => onSetTheme('dark')}
             >
-              夜间墨色
+              夜间深邃
             </button>
+          </div>
+        </div>
+
+        <div style={{ padding: '14px 0 6px', borderBottom: '1px solid var(--hairline)' }}>
+          <div className="settings-row-label">主题色韵</div>
+          <div className="settings-row-sub">7 款双色氛围，切换后全站与液态玻璃 Dock 同步变色</div>
+          <div className="palette-grid" role="radiogroup" aria-label="配色风格">
+            {PALETTES.map((p) => {
+              const active = state.palette === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`palette-card${active ? ' active' : ''}`}
+                  onClick={() => {
+                    onSetPalette(p.id);
+                    showToast(`已切换「${p.name}」`);
+                  }}
+                >
+                  <div
+                    className="palette-swatch"
+                    style={{
+                      background: `linear-gradient(135deg, ${p.colorA} 0%, rgba(255,255,255,0.88) 50%, ${p.colorB} 100%)`,
+                    }}
+                  >
+                    {active && (
+                      <span className="palette-check" aria-hidden="true">
+                        <Check size={12} strokeWidth={2.8} />
+                      </span>
+                    )}
+                  </div>
+                  <div className="palette-card-footer">
+                    <div>
+                      <div className="palette-name">{p.name}</div>
+                      <div className="palette-tag">{p.pairLabel}</div>
+                    </div>
+                    <span className="palette-dots" aria-hidden="true">
+                      <span className="palette-dot" style={{ background: p.colorA }} />
+                      <span className="palette-dot" style={{ background: p.colorB }} />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 

@@ -388,6 +388,7 @@ export function App() {
             <SettingsSheet
               state={store.state}
               onSetTheme={store.setTheme}
+              onSetPalette={store.setPalette}
               onSetFontScale={store.setFontScale}
               onSetExamGoal={store.setExamGoal}
               onExport={store.exportData}

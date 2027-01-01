@@ -24,5 +24,6 @@ export const LECTURE_MAP = Object.fromEntries(LECTURE_NOTES.map((l) => [l.id, l]
 export const SET_MAP = Object.fromEntries(ALL_SETS.map((s) => [s.id, s]));
 
 export { CHECKPOINT_SETS, LECTURE_NOTES, QUIZ_SETS };
+export * from './palettes';
 export * from './types';
 export * from './version';

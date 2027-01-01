@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FontScale, MasteryLevel, StudyMode, ThemeMode } from '../data/types';
+import { DEFAULT_PALETTE, PALETTE_MAP } from '../data/palettes';
+import type { FontScale, MasteryLevel, PaletteId, StudyMode, ThemeMode } from '../data/types';
 
 export type OptionKey = 'A' | 'B' | 'C' | 'D';
 
@@ -25,6 +26,7 @@ export interface LastSession {
 export interface StudyState {
   version: number;
   theme: ThemeMode;
+  palette: PaletteId;
   fontScale: FontScale;
   examDate: string;
   examLabel: string;
@@ -47,8 +49,9 @@ export const DEFAULT_EXAM_DATE = '2027-12-18';
 export const DEFAULT_EXAM_LABEL = '2028 考研初试';
 
 const DEFAULT_STATE: StudyState = {
-  version: 2,
+  version: 3,
   theme: 'light',
+  palette: DEFAULT_PALETTE,
   fontScale: 'md',
   examDate: DEFAULT_EXAM_DATE,
   examLabel: DEFAULT_EXAM_LABEL,
@@ -102,7 +105,11 @@ function loadState(): StudyState {
     return {
       ...DEFAULT_STATE,
       ...parsed,
-      version: 2,
+      version: 3,
+      palette:
+        typeof parsed.palette === 'string' && parsed.palette in PALETTE_MAP
+          ? (parsed.palette as PaletteId)
+          : DEFAULT_PALETTE,
       examDate:
         typeof parsed.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.examDate)
           ? parsed.examDate
@@ -141,11 +148,28 @@ export function useStudyStore() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.setAttribute('data-palette', state.palette);
     document.documentElement.setAttribute('data-font-scale', state.fontScale);
-  }, [state.theme, state.fontScale]);
+
+    const meta = PALETTE_MAP[state.palette] ?? PALETTE_MAP[DEFAULT_PALETTE];
+    const barColor = state.theme === 'dark' ? meta.darkThemeColor : meta.lightThemeColor;
+    const themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+    if (themeMetas.length > 0) {
+      themeMetas.forEach((el) => el.setAttribute('content', barColor));
+    } else {
+      const m = document.createElement('meta');
+      m.name = 'theme-color';
+      m.content = barColor;
+      document.head.appendChild(m);
+    }
+  }, [state.theme, state.palette, state.fontScale]);
 
   const setTheme = useCallback((theme: ThemeMode) => {
     setState((prev) => ({ ...prev, theme }));
+  }, []);
+
+  const setPalette = useCallback((palette: PaletteId) => {
+    setState((prev) => ({ ...prev, palette }));
   }, []);
 
   const setFontScale = useCallback((fontScale: FontScale) => {
@@ -312,7 +336,11 @@ export function useStudyStore() {
     setState({
       ...DEFAULT_STATE,
       ...parsed,
-      version: 2,
+      version: 3,
+      palette:
+        typeof parsed.palette === 'string' && parsed.palette in PALETTE_MAP
+          ? (parsed.palette as PaletteId)
+          : DEFAULT_PALETTE,
       examDate:
         typeof parsed.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.examDate)
           ? parsed.examDate
@@ -338,6 +366,7 @@ export function useStudyStore() {
     setState((prev) => ({
       ...DEFAULT_STATE,
       theme: prev.theme,
+      palette: prev.palette,
       fontScale: prev.fontScale,
       examDate: prev.examDate,
       examLabel: prev.examLabel,
@@ -347,6 +376,7 @@ export function useStudyStore() {
   return {
     state,
     setTheme,
+    setPalette,
     setFontScale,
     setExamGoal,
     recordAttempt,
