@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_PALETTE, PALETTE_MAP } from '../data/palettes';
+import type { PkConfig, PkDayPayload } from '../data/pk';
 import type { FontScale, MasteryLevel, PaletteId, StudyMode, ThemeMode } from '../data/types';
 
 export type OptionKey = 'A' | 'B' | 'C' | 'D';
@@ -12,7 +13,12 @@ export interface QuestionAttempt {
 
 export interface DailyActivityEntry {
   questions: number;
+  correct: number;
   lectures: number;
+  quizzes: number;
+  xp: number;
+  questionResults?: Record<string, boolean>;
+  quizBonuses?: Record<string, number>;
 }
 
 export interface LastSession {
@@ -40,6 +46,7 @@ export interface StudyState {
   readLectures: string[];
   dailyActivity: Record<string, DailyActivityEntry>;
   lectureReadDays: Record<string, string[]>;
+  pkConfig: PkConfig | null;
   lastSession: LastSession | null;
 }
 
@@ -49,7 +56,7 @@ export const DEFAULT_EXAM_DATE = '2027-12-18';
 export const DEFAULT_EXAM_LABEL = '2028 考研初试';
 
 const DEFAULT_STATE: StudyState = {
-  version: 3,
+  version: 4,
   theme: 'light',
   palette: DEFAULT_PALETTE,
   fontScale: 'md',
@@ -65,6 +72,7 @@ const DEFAULT_STATE: StudyState = {
   readLectures: [],
   dailyActivity: {},
   lectureReadDays: {},
+  pkConfig: null,
   lastSession: null,
 };
 
@@ -75,17 +83,164 @@ export function getLocalDateKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-function backfillDailyActivity(
+export function computeDailyXp(entry: Partial<DailyActivityEntry>): number {
+  let qXp = 0;
+  if (entry.questionResults && Object.keys(entry.questionResults).length > 0) {
+    for (const ok of Object.values(entry.questionResults)) {
+      qXp += ok ? 3 : 1;
+    }
+  } else {
+    const questions = entry.questions ?? 0;
+    const correct = entry.correct ?? 0;
+    if (entry.correct !== undefined) {
+      qXp += correct * 3 + Math.max(0, questions - correct) * 1;
+    } else {
+      qXp += questions * 2;
+    }
+  }
+
+  const lXp = (entry.lectures ?? 0) * 5;
+
+  let zXp = 0;
+  if (entry.quizBonuses && Object.keys(entry.quizBonuses).length > 0) {
+    for (const pts of Object.values(entry.quizBonuses)) {
+      zXp += pts;
+    }
+  } else {
+    zXp += (entry.quizzes ?? 0) * 15;
+  }
+
+  return qXp + lXp + zXp;
+}
+
+function emptyDailyEntry(): DailyActivityEntry {
+  return {
+    questions: 0,
+    correct: 0,
+    lectures: 0,
+    quizzes: 0,
+    xp: 0,
+    questionResults: {},
+    quizBonuses: {},
+  };
+}
+
+function normalizeDailyActivity(
+  raw: Record<string, Partial<DailyActivityEntry>> | undefined,
   attempts: Record<string, QuestionAttempt>
 ): Record<string, DailyActivityEntry> {
-  const map: Record<string, DailyActivityEntry> = {};
-  for (const att of Object.values(attempts)) {
+  const result: Record<string, DailyActivityEntry> = {};
+
+  if (raw && Object.keys(raw).length > 0) {
+    for (const [dateKey, entry] of Object.entries(raw)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const questionResults = entry.questionResults ?? undefined;
+      const quizBonuses = entry.quizBonuses ?? undefined;
+      const questions =
+        questionResults && Object.keys(questionResults).length > 0
+          ? Object.keys(questionResults).length
+          : entry.questions ?? 0;
+      const correct =
+        questionResults && Object.keys(questionResults).length > 0
+          ? Object.values(questionResults).filter(Boolean).length
+          : entry.correct ?? 0;
+      const lectures = entry.lectures ?? 0;
+      const quizzes =
+        quizBonuses && Object.keys(quizBonuses).length > 0
+          ? Object.keys(quizBonuses).length
+          : entry.quizzes ?? 0;
+      const normalized: DailyActivityEntry = {
+        questions,
+        correct,
+        lectures,
+        quizzes,
+        xp: 0,
+        questionResults,
+        quizBonuses,
+      };
+      normalized.xp = computeDailyXp(normalized);
+      result[dateKey] = normalized;
+    }
+    return result;
+  }
+
+  // Backfill from historical attempts when migrating older saves
+  for (const [qId, att] of Object.entries(attempts)) {
     if (!att || typeof att.submittedAt !== 'number') continue;
     const key = getLocalDateKey(new Date(att.submittedAt));
-    const prev = map[key] ?? { questions: 0, lectures: 0 };
-    map[key] = { ...prev, questions: prev.questions + 1 };
+    const entry = result[key] ?? emptyDailyEntry();
+    const prevResults = { ...(entry.questionResults ?? {}) };
+    prevResults[qId] = prevResults[qId] === true ? true : Boolean(att.isCorrect);
+    const updated: DailyActivityEntry = {
+      ...entry,
+      questionResults: prevResults,
+      questions: Object.keys(prevResults).length,
+      correct: Object.values(prevResults).filter(Boolean).length,
+    };
+    updated.xp = computeDailyXp(updated);
+    result[key] = updated;
   }
-  return map;
+
+  return result;
+}
+
+export function computeStreak(dailyActivity: Record<string, DailyActivityEntry>): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const getTotal = (d: Date) => {
+    const e = dailyActivity[getLocalDateKey(d)];
+    return (e?.questions ?? 0) + (e?.lectures ?? 0) + (e?.quizzes ?? 0);
+  };
+  let s = 0;
+  const cursor = new Date(today);
+  if (getTotal(cursor) === 0) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (getTotal(cursor) > 0) {
+    s += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return s;
+}
+
+export function buildSyncDays(
+  dailyActivity: Record<string, DailyActivityEntry>,
+  daysCount = 35
+): PkDayPayload[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const out: PkDayPayload[] = [];
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const cur = new Date(today);
+    cur.setDate(today.getDate() - i);
+    const key = getLocalDateKey(cur);
+    const e = dailyActivity[key];
+    if (!e) continue;
+    const total = (e.questions ?? 0) + (e.lectures ?? 0) + (e.quizzes ?? 0);
+    if (total <= 0 && (e.xp ?? 0) <= 0) continue;
+    out.push({
+      study_date: key,
+      questions: e.questions ?? 0,
+      correct: e.correct ?? 0,
+      lectures: e.lectures ?? 0,
+      quizzes: e.quizzes ?? 0,
+      xp: e.xp ?? computeDailyXp(e),
+    });
+  }
+  return out;
+}
+
+export function buildSyncPayload(state: StudyState) {
+  const allAttempts = Object.values(state.attempts);
+  const totalAnswered = allAttempts.length;
+  const totalCorrect = allAttempts.filter((a) => a.isCorrect).length;
+  return {
+    streak: computeStreak(state.dailyActivity),
+    totalAnswered,
+    totalCorrect,
+    quizScores: state.quizBestScores,
+    recentDays: buildSyncDays(state.dailyActivity, 35),
+  };
 }
 
 function loadState(): StudyState {
@@ -94,18 +249,30 @@ function loadState(): StudyState {
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<StudyState>;
     const attempts = parsed.attempts ?? {};
-    const existingDaily = parsed.dailyActivity;
-    const dailyActivity =
-      existingDaily && Object.keys(existingDaily).length > 0
-        ? existingDaily
-        : Object.keys(attempts).length > 0
-        ? backfillDailyActivity(attempts)
-        : {};
+    const dailyActivity = normalizeDailyActivity(
+      parsed.dailyActivity as Record<string, Partial<DailyActivityEntry>> | undefined,
+      attempts
+    );
+
+    const pkRaw = parsed.pkConfig;
+    const pkConfig: PkConfig | null =
+      pkRaw &&
+      typeof pkRaw === 'object' &&
+      typeof pkRaw.roomCode === 'string' &&
+      (pkRaw.seat === 'A' || pkRaw.seat === 'B') &&
+      typeof pkRaw.nickname === 'string'
+        ? {
+            roomCode: pkRaw.roomCode.trim(),
+            seat: pkRaw.seat,
+            nickname: pkRaw.nickname.trim(),
+            badge: (pkRaw.badge || pkRaw.nickname.slice(0, 1) || '研').trim().slice(0, 2),
+          }
+        : null;
 
     return {
       ...DEFAULT_STATE,
       ...parsed,
-      version: 3,
+      version: 4,
       palette:
         typeof parsed.palette === 'string' && parsed.palette in PALETTE_MAP
           ? (parsed.palette as PaletteId)
@@ -128,6 +295,7 @@ function loadState(): StudyState {
       readLectures: Array.isArray(parsed.readLectures) ? parsed.readLectures : [],
       dailyActivity,
       lectureReadDays: parsed.lectureReadDays ?? {},
+      pkConfig,
       lastSession: parsed.lastSession ?? null,
     };
   } catch {
@@ -184,6 +352,22 @@ export function useStudyStore() {
     }));
   }, []);
 
+  const setPkConfig = useCallback((pkConfig: PkConfig) => {
+    setState((prev) => ({
+      ...prev,
+      pkConfig: {
+        roomCode: pkConfig.roomCode.trim(),
+        seat: pkConfig.seat,
+        nickname: pkConfig.nickname.trim(),
+        badge: (pkConfig.badge || pkConfig.nickname.slice(0, 1) || '研').trim().slice(0, 2),
+      },
+    }));
+  }, []);
+
+  const clearPkConfig = useCallback(() => {
+    setState((prev) => ({ ...prev, pkConfig: null }));
+  }, []);
+
   const recordAttempt = useCallback(
     (questionId: string, selected: OptionKey[], isCorrect: boolean) => {
       setState((prev) => {
@@ -192,7 +376,19 @@ export function useStudyStore() {
           nextWrong.add(questionId);
         }
         const today = getLocalDateKey();
-        const todayEntry = prev.dailyActivity[today] ?? { questions: 0, lectures: 0 };
+        const prevEntry = prev.dailyActivity[today] ?? emptyDailyEntry();
+        const prevResults = { ...(prevEntry.questionResults ?? {}) };
+        // Anti-farming: same question counts once per day; upgrading wrong -> right earns +3 total
+        prevResults[questionId] = prevResults[questionId] === true ? true : isCorrect;
+
+        const nextEntry: DailyActivityEntry = {
+          ...prevEntry,
+          questionResults: prevResults,
+          questions: Object.keys(prevResults).length,
+          correct: Object.values(prevResults).filter(Boolean).length,
+        };
+        nextEntry.xp = computeDailyXp(nextEntry);
+
         return {
           ...prev,
           attempts: {
@@ -206,10 +402,7 @@ export function useStudyStore() {
           wrongIds: Array.from(nextWrong),
           dailyActivity: {
             ...prev.dailyActivity,
-            [today]: {
-              ...todayEntry,
-              questions: todayEntry.questions + 1,
-            },
+            [today]: nextEntry,
           },
         };
       });
@@ -270,13 +463,32 @@ export function useStudyStore() {
   }, []);
 
   const recordQuizBest = useCallback((setId: string, scorePct: number) => {
-    setState((prev) => ({
-      ...prev,
-      quizBestScores: {
-        ...prev.quizBestScores,
-        [setId]: Math.max(prev.quizBestScores[setId] ?? 0, scorePct),
-      },
-    }));
+    setState((prev) => {
+      const today = getLocalDateKey();
+      const prevEntry = prev.dailyActivity[today] ?? emptyDailyEntry();
+      const prevBonuses = { ...(prevEntry.quizBonuses ?? {}) };
+      const bonus = scorePct >= 80 ? 20 : 15;
+      prevBonuses[setId] = Math.max(prevBonuses[setId] ?? 0, bonus);
+
+      const nextEntry: DailyActivityEntry = {
+        ...prevEntry,
+        quizBonuses: prevBonuses,
+        quizzes: Object.keys(prevBonuses).length,
+      };
+      nextEntry.xp = computeDailyXp(nextEntry);
+
+      return {
+        ...prev,
+        quizBestScores: {
+          ...prev.quizBestScores,
+          [setId]: Math.max(prev.quizBestScores[setId] ?? 0, scorePct),
+        },
+        dailyActivity: {
+          ...prev.dailyActivity,
+          [today]: nextEntry,
+        },
+      };
+    });
   }, []);
 
   const markLectureRead = useCallback((lectureId: string) => {
@@ -292,7 +504,13 @@ export function useStudyStore() {
         return { ...prev, readLectures: readList };
       }
 
-      const todayEntry = prev.dailyActivity[today] ?? { questions: 0, lectures: 0 };
+      const prevEntry = prev.dailyActivity[today] ?? emptyDailyEntry();
+      const nextEntry: DailyActivityEntry = {
+        ...prevEntry,
+        lectures: (prevEntry.lectures ?? 0) + 1,
+      };
+      nextEntry.xp = computeDailyXp(nextEntry);
+
       return {
         ...prev,
         readLectures: readList,
@@ -302,10 +520,7 @@ export function useStudyStore() {
         },
         dailyActivity: {
           ...prev.dailyActivity,
-          [today]: {
-            ...todayEntry,
-            lectures: todayEntry.lectures + 1,
-          },
+          [today]: nextEntry,
         },
       };
     });
@@ -325,18 +540,15 @@ export function useStudyStore() {
       throw new Error('无效的备份文件');
     }
     const attempts = parsed.attempts ?? {};
-    const existingDaily = parsed.dailyActivity;
-    const dailyActivity =
-      existingDaily && Object.keys(existingDaily).length > 0
-        ? existingDaily
-        : Object.keys(attempts).length > 0
-        ? backfillDailyActivity(attempts)
-        : {};
+    const dailyActivity = normalizeDailyActivity(
+      parsed.dailyActivity as Record<string, Partial<DailyActivityEntry>> | undefined,
+      attempts
+    );
 
     setState({
       ...DEFAULT_STATE,
       ...parsed,
-      version: 3,
+      version: 4,
       palette:
         typeof parsed.palette === 'string' && parsed.palette in PALETTE_MAP
           ? (parsed.palette as PaletteId)
@@ -359,6 +571,7 @@ export function useStudyStore() {
       readLectures: Array.isArray(parsed.readLectures) ? parsed.readLectures : [],
       dailyActivity,
       lectureReadDays: parsed.lectureReadDays ?? {},
+      pkConfig: parsed.pkConfig ?? null,
     });
   }, []);
 
@@ -370,6 +583,7 @@ export function useStudyStore() {
       fontScale: prev.fontScale,
       examDate: prev.examDate,
       examLabel: prev.examLabel,
+      pkConfig: prev.pkConfig,
     }));
   }, []);
 
@@ -379,6 +593,8 @@ export function useStudyStore() {
     setPalette,
     setFontScale,
     setExamGoal,
+    setPkConfig,
+    clearPkConfig,
     recordAttempt,
     removeWrongId,
     toggleBookmark,

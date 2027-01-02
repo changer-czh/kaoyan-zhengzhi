@@ -3,6 +3,7 @@ import { BottomNav, type NavTab } from './components/BottomNav';
 import { HomeView } from './components/HomeView';
 import { LectureReader } from './components/LectureReader';
 import { NotesIndexView } from './components/NotesIndexView';
+import { PkView } from './components/PkView';
 import { QuizHubView } from './components/QuizHubView';
 import { QuizRunner } from './components/QuizRunner';
 import { ReviewView } from './components/ReviewView';
@@ -15,10 +16,12 @@ import {
   type Question,
   type StudyMode,
 } from './data';
+import { usePkSync } from './hooks/usePkSync';
 import { useStudyStore } from './store/useStudyStore';
 
 type OverlaySnapshot =
   | { kind: 'none' }
+  | { kind: 'pk' }
   | { kind: 'lecture'; lectureId: string }
   | {
       kind: 'quiz';
@@ -60,6 +63,7 @@ function overlayKey(ov: OverlaySnapshot): string {
 
 export function App() {
   const store = useStudyStore();
+  const pk = usePkSync(store.state);
   const [tab, setTab] = useState<NavTab>('home');
   const [overlay, setOverlay] = useState<OverlaySnapshot>({ kind: 'none' });
   const [modal, setModal] = useState<ModalKind>(null);
@@ -220,6 +224,10 @@ export function App() {
     updateWaiting.postMessage({ type: 'SKIP_WAITING' });
   };
 
+  const openPk = useCallback(() => {
+    pushRoute(tabRef.current, { kind: 'pk' }, null);
+  }, [pushRoute]);
+
   const openLecture = useCallback(
     (lectureId: string) => {
       const lecture = LECTURE_MAP[lectureId];
@@ -312,11 +320,42 @@ export function App() {
       .filter((q): q is Question => Boolean(q));
   }, [overlay]);
 
+  const activeNudge = pk.room?.unread_nudges?.[0] ?? null;
+
   return (
     <div className="app-shell">
       <UpdateBanner visible={Boolean(updateWaiting)} onRefresh={handleApplyUpdate} />
+      {activeNudge && (
+        <div className="nudge-banner" role="status">
+          <span>
+            「{activeNudge.from_nickname}」拍了拍你：{activeNudge.message}
+          </span>
+          <button
+            type="button"
+            className="nudge-banner-btn"
+            onClick={() => void pk.dismissNudges()}
+          >
+            收到
+          </button>
+        </div>
+      )}
 
-      {overlay.kind === 'lecture' && LECTURE_MAP[overlay.lectureId] ? (
+      {overlay.kind === 'pk' ? (
+        <PkView
+          state={store.state}
+          room={pk.room}
+          syncing={pk.syncing}
+          error={pk.error}
+          lastSyncedAt={pk.lastSyncedAt}
+          onBack={handleBack}
+          onSaveConfig={store.setPkConfig}
+          onLeaveRoom={store.clearPkConfig}
+          onSyncNow={pk.syncNow}
+          onRefresh={pk.refreshRoom}
+          onNudge={pk.nudgePartner}
+          showToast={showToast}
+        />
+      ) : overlay.kind === 'lecture' && LECTURE_MAP[overlay.lectureId] ? (
         <LectureReader
           lecture={LECTURE_MAP[overlay.lectureId]}
           lightboxOpen={modal === 'lightbox'}
@@ -357,9 +396,11 @@ export function App() {
           {tab === 'home' && (
             <HomeView
               state={store.state}
+              pkRoom={pk.room}
               onOpenLecture={openLecture}
               onOpenSet={openSet}
               onOpenReview={() => handleSelectTab('review')}
+              onOpenPk={openPk}
               onSetExamGoal={store.setExamGoal}
             />
           )}
@@ -371,7 +412,7 @@ export function App() {
             />
           )}
           {tab === 'quizzes' && (
-            <QuizHubView state={store.state} onOpenSet={openSet} />
+            <QuizHubView state={store.state} pkRoom={pk.room} onOpenSet={openSet} />
           )}
           {tab === 'review' && (
             <ReviewView
@@ -391,6 +432,7 @@ export function App() {
               onSetPalette={store.setPalette}
               onSetFontScale={store.setFontScale}
               onSetExamGoal={store.setExamGoal}
+              onOpenPk={openPk}
               onExport={store.exportData}
               onImport={store.importData}
               onReset={store.resetProgress}

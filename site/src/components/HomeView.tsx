@@ -4,18 +4,22 @@ import {
   CHECKPOINT_SETS,
   SUBJECTS,
   UPDATED_AT,
+  getPartnerSeat,
+  type PkRoomState,
   type QuestionSet,
   type StudyMode,
   type SubjectId,
 } from '../data';
-import type { StudyState } from '../store/useStudyStore';
+import { getLocalDateKey, type StudyState } from '../store/useStudyStore';
 import { StudyHeatmap } from './StudyHeatmap';
 
 interface HomeViewProps {
   state: StudyState;
+  pkRoom: PkRoomState | null;
   onOpenLecture: (lectureId: string) => void;
   onOpenSet: (setId: string, mode?: StudyMode, startIndex?: number) => void;
   onOpenReview: () => void;
+  onOpenPk: () => void;
   onSetExamGoal: (examDate: string, examLabel: string) => void;
 }
 
@@ -33,9 +37,11 @@ function getDaysRemaining(targetDateStr: string): number {
 
 export function HomeView({
   state,
+  pkRoom,
   onOpenLecture,
   onOpenSet,
   onOpenReview,
+  onOpenPk,
   onSetExamGoal,
 }: HomeViewProps) {
   const [subject, setSubject] = useState<SubjectId>('mayuan');
@@ -183,6 +189,59 @@ export function HomeView({
 
         <StudyHeatmap dailyActivity={state.dailyActivity} />
       </section>
+
+      {(() => {
+        const cfg = state.pkConfig;
+        const todayKey = getLocalDateKey();
+        const myXp = state.dailyActivity[todayKey]?.xp ?? 0;
+        if (!cfg) {
+          return (
+            <button type="button" className="pk-strip" onClick={onOpenPk}>
+              <div className="pk-strip-top">
+                <span className="pk-strip-title">双人 PK 排行榜</span>
+                <span className="pk-strip-cta">绑定搭子 ›</span>
+              </div>
+              <div className="pk-strip-sub">
+                输入共同暗号，每日与每周实时比拼研习分、刷题正确率与坚持天数
+              </div>
+            </button>
+          );
+        }
+        const partnerSeat = getPartnerSeat(cfg.seat);
+        const partnerMember = pkRoom?.members.find((m) => m.seat === partnerSeat);
+        const partnerXp =
+          pkRoom?.daily_stats.find(
+            (s) => s.seat === partnerSeat && s.study_date === todayKey
+          )?.xp ?? 0;
+        const total = myXp + partnerXp;
+        const ratio = total > 0 ? Math.max(8, Math.min(92, (myXp / total) * 100)) : 50;
+        const diff = myXp - partnerXp;
+        return (
+          <button type="button" className="pk-strip" onClick={onOpenPk}>
+            <div className="pk-strip-top">
+              <span className="pk-strip-title">
+                今日对决 · {cfg.nickname}{' '}
+                <strong className="pk-strip-score me">{myXp}</strong>
+                <span className="pk-strip-vs">:</span>
+                <strong className="pk-strip-score partner">{partnerXp}</strong>{' '}
+                {partnerMember?.nickname ?? '搭子'}
+              </span>
+              <span className="pk-strip-cta">
+                {!partnerMember
+                  ? '待加入 ›'
+                  : diff > 0
+                  ? `领先 ${diff} ›`
+                  : diff < 0
+                  ? `落后 ${Math.abs(diff)} ›`
+                  : '平局 ›'}
+              </span>
+            </div>
+            <div className="pk-mini-tug" aria-hidden="true">
+              <div className="pk-mini-tug-me" style={{ width: `${ratio}%` }} />
+            </div>
+          </button>
+        );
+      })()}
 
       {state.lastSession && (
         <button

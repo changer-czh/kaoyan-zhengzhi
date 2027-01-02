@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import {
   QUIZ_SETS,
   SUBJECTS,
+  getPartnerSeat,
+  type PkRoomState,
   type QuestionSet,
   type StudyMode,
   type SubjectId,
@@ -11,12 +13,13 @@ import type { StudyState } from '../store/useStudyStore';
 
 interface QuizHubViewProps {
   state: StudyState;
+  pkRoom: PkRoomState | null;
   onOpenSet: (setId: string, mode?: StudyMode, startIndex?: number) => void;
 }
 
 type QuizFilter = 'all' | 'untested' | 'improve' | 'perfect';
 
-export function QuizHubView({ state, onOpenSet }: QuizHubViewProps) {
+export function QuizHubView({ state, pkRoom, onOpenSet }: QuizHubViewProps) {
   const [subject, setSubject] = useState<'all' | SubjectId>('all');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<QuizFilter>('all');
@@ -209,6 +212,12 @@ export function QuizHubView({ state, onOpenSet }: QuizHubViewProps) {
                       (q) => q.type === 'multiple'
                     ).length;
                     const best = state.quizBestScores[quiz.id];
+                    const partnerMember = state.pkConfig
+                      ? pkRoom?.members.find(
+                          (m) => m.seat === getPartnerSeat(state.pkConfig!.seat)
+                        )
+                      : undefined;
+                    const partnerBest = partnerMember?.quiz_scores?.[quiz.id];
 
                     return (
                       <div key={quiz.id} className="toc-row">
@@ -228,13 +237,18 @@ export function QuizHubView({ state, onOpenSet }: QuizHubViewProps) {
                               </span>
                               {best !== undefined ? (
                                 <span className={best >= 80 ? 'done-text' : 'warn-text'}>
-                                  最高 {best}%
+                                  我 {best}%
                                 </span>
                               ) : done > 0 ? (
                                 <span>
                                   已练 {done}/{quiz.questions.length}
                                 </span>
                               ) : null}
+                              {partnerBest !== undefined && partnerMember && (
+                                <span className="source-tag">
+                                  {partnerMember.nickname} {partnerBest}%
+                                </span>
+                              )}
                             </div>
                           </button>
                         </div>

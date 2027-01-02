@@ -17,6 +17,7 @@ interface SettingsSheetProps {
   onSetPalette: (palette: PaletteId) => void;
   onSetFontScale: (scale: FontScale) => void;
   onSetExamGoal: (examDate: string, examLabel: string) => void;
+  onOpenPk: () => void;
   onExport: () => string;
   onImport: (json: string) => void;
   onReset: () => void;
@@ -29,6 +30,7 @@ export function SettingsSheet({
   onSetPalette,
   onSetFontScale,
   onSetExamGoal,
+  onOpenPk,
   onExport,
   onImport,
   onReset,
@@ -69,6 +71,27 @@ export function SettingsSheet({
           <h1 className="home-title">设置</h1>
         </div>
       </header>
+
+      <section className="settings-group">
+        <h2 className="settings-group-title">双人 PK 搭子</h2>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">
+              {state.pkConfig
+                ? `${state.pkConfig.nickname}（席位 ${state.pkConfig.seat}）`
+                : '尚未绑定双人小队'}
+            </div>
+            <div className="settings-row-sub">
+              {state.pkConfig
+                ? `小队暗号：${state.pkConfig.roomCode} · 自动云端同步`
+                : '填共同暗号即可与朋友每天每周实时 PK'}
+            </div>
+          </div>
+          <button type="button" className="text-action primary" onClick={onOpenPk}>
+            {state.pkConfig ? '查看 / 管理' : '去绑定'}
+          </button>
+        </div>
+      </section>
 
       <section className="settings-group">
         <h2 className="settings-group-title">考研倒计时设置</h2>
