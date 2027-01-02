@@ -151,7 +151,7 @@ export function QuizHubView({ state, pkRoom, onOpenSet }: QuizHubViewProps) {
         </div>
       ) : (
         <>
-          <div className="search-bar compact">
+          <div className="search-bar compact bordered">
             <Search size={15} color="var(--ink-tertiary)" />
             <input
               type="search"
@@ -172,35 +172,36 @@ export function QuizHubView({ state, pkRoom, onOpenSet }: QuizHubViewProps) {
             )}
           </div>
 
-          <div className="filter-row">
-            <div className="filter-links">
-              {(
-                [
-                  { id: 'all', label: '全部' },
-                  { id: 'untested', label: '未测' },
-                  { id: 'improve', label: '待提升' },
-                  { id: 'perfect', label: '已满分' },
-                ] as { id: QuizFilter; label: string }[]
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={`filter-link${filter === f.id ? ' active' : ''}`}
-                  onClick={() => setFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+          <div className="chip-row" role="group" aria-label="周测状态筛选">
+            {(
+              [
+                { id: 'all', label: '全部' },
+                { id: 'untested', label: '未测' },
+                { id: 'improve', label: '待提升' },
+                { id: 'perfect', label: '已满分' },
+              ] as { id: QuizFilter; label: string }[]
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`chip-btn${filter === f.id ? ' active' : ''}`}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
 
           {stageGroups.length === 0 ? (
             <div className="empty-state">当前筛选条件下暂无匹配周测。</div>
           ) : (
             stageGroups.map(([stageName, quizzes]) => (
-              <section key={stageName} className="chapter-group">
-                <h2 className="chapter-label">{stageName}</h2>
-                <div className="toc-list" style={{ marginBottom: 0 }}>
+              <section key={stageName} className="chapter-panel open" style={{ marginBottom: 16 }}>
+                <div className="chapter-panel-head" style={{ cursor: 'default' }}>
+                  <span className="chapter-panel-title">{stageName}</span>
+                  <span className="chapter-panel-badge">{quizzes.length} 套</span>
+                </div>
+                <div className="compact-list">
                   {quizzes.map((quiz) => {
                     const done = quiz.questions.filter((q) =>
                       Boolean(state.attempts[q.id])
@@ -220,49 +221,30 @@ export function QuizHubView({ state, pkRoom, onOpenSet }: QuizHubViewProps) {
                     const partnerBest = partnerMember?.quiz_scores?.[quiz.id];
 
                     return (
-                      <div key={quiz.id} className="toc-row">
-                        <div className="toc-code quiz">{quiz.code}</div>
-                        <div className="toc-main">
-                          <button
-                            type="button"
-                            className="toc-title-btn"
-                            onClick={() => onOpenSet(quiz.id, 'exam', 0)}
-                          >
-                            <h3 className="toc-title">{quiz.title}</h3>
-                            <div className="toc-sub">
-                              {quiz.date && <span>{quiz.date}</span>}
-                              {quiz.rangeLabel && <span>考点 {quiz.rangeLabel}</span>}
-                              <span>
-                                单选 {singleCount} · 多选 {multiCount}
-                              </span>
-                              {best !== undefined ? (
-                                <span className={best >= 80 ? 'done-text' : 'warn-text'}>
-                                  我 {best}%
-                                </span>
-                              ) : done > 0 ? (
-                                <span>
-                                  已练 {done}/{quiz.questions.length}
-                                </span>
-                              ) : null}
-                              {partnerBest !== undefined && partnerMember && (
-                                <span className="source-tag">
-                                  {partnerMember.nickname} {partnerBest}%
-                                </span>
-                              )}
-                            </div>
-                          </button>
+                      <div key={quiz.id} className="compact-row">
+                        <span className="compact-code seal">{quiz.code}</span>
+                        <div className="compact-main">
+                          <div className="compact-title">{quiz.title}</div>
+                          <div className="compact-sub">
+                            {quiz.rangeLabel ? `考点 ${quiz.rangeLabel}` : ''}
+                            {` · 单${singleCount} 多${multiCount}`}
+                            {best !== undefined ? ` · 我${best}%` : done > 0 ? ` · 练${done}` : ''}
+                            {partnerBest !== undefined && partnerMember
+                              ? ` · ${partnerMember.nickname}${partnerBest}%`
+                              : ''}
+                          </div>
                         </div>
-                        <div className="toc-actions">
+                        <div className="compact-actions">
                           <button
                             type="button"
-                            className="text-action"
+                            className="action-pill-ghost"
                             onClick={() => onOpenSet(quiz.id, 'practice', 0)}
                           >
                             刷题
                           </button>
                           <button
                             type="button"
-                            className="text-action primary"
+                            className="action-pill-solid"
                             onClick={() => onOpenSet(quiz.id, 'exam', 0)}
                           >
                             {best !== undefined ? '再测' : '模拟'}

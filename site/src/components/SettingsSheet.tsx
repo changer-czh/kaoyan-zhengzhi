@@ -1,9 +1,13 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  ALL_QUESTIONS,
+  CHECKPOINT_SETS,
   CONTENT_SUMMARY,
   CONTENT_VERSION,
+  LECTURE_NOTES,
   PALETTES,
+  QUIZ_SETS,
   UPDATED_AT,
   type FontScale,
   type PaletteId,
@@ -332,10 +336,32 @@ export function SettingsSheet({
         </div>
       </section>
 
+      <section className="settings-group">
+        <h2 className="settings-group-title">资料同步与版本</h2>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">最近同步日期</div>
+            <div className="settings-row-sub">
+              基础过关 {CHECKPOINT_SETS.length} 节 · 讲义 {LECTURE_NOTES.length} 节 · 周测 {QUIZ_SETS.length} 套 · 共 {ALL_QUESTIONS.length} 题
+            </div>
+          </div>
+          <span className="source-tag" style={{ fontSize: 13.5, whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {UPDATED_AT}
+          </span>
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-label">题库版本</div>
+            <div className="settings-row-sub">{CONTENT_SUMMARY}</div>
+          </div>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-tertiary)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {CONTENT_VERSION}
+          </span>
+        </div>
+      </section>
+
       <footer style={{ fontSize: 12.5, color: 'var(--ink-tertiary)', lineHeight: 1.8 }}>
-        <div>题库版本：{CONTENT_VERSION}（更新于 {UPDATED_AT}）</div>
-        <div>内容：{CONTENT_SUMMARY}</div>
-        <div>更新方式：电脑端放入新资料并推送至 GitHub，手机端自动提醒更新。</div>
+        <div>更新方式：电脑端放入新资料并推送至 GitHub，手机端打开时会提示刷新。</div>
       </footer>
     </main>
   );

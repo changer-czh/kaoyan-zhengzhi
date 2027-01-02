@@ -19,7 +19,7 @@ export function NotesIndexView({
   const [subject, setSubject] = useState<SubjectId>('mayuan');
   const [query, setQuery] = useState('');
   const [readFilter, setReadFilter] = useState<ReadFilter>('all');
-  const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({});
+  const [expandedChapter, setExpandedChapter] = useState<string | null>(null);
   const trimmed = query.trim().toLowerCase();
 
   const subjectLectures = useMemo(
@@ -46,22 +46,8 @@ export function NotesIndexView({
     return Array.from(grouped.entries());
   }, [subjectLectures, state.readLectures, readFilter]);
 
-  const allChapterNames = useMemo(() => chapters.map(([name]) => name), [chapters]);
-  const allCollapsed =
-    allChapterNames.length > 0 && allChapterNames.every((name) => collapsedChapters[name]);
-
   const toggleChapter = (name: string) => {
-    setCollapsedChapters((prev) => ({ ...prev, [name]: !prev[name] }));
-  };
-
-  const toggleAllChapters = () => {
-    if (allCollapsed) {
-      setCollapsedChapters({});
-    } else {
-      const next: Record<string, boolean> = {};
-      for (const name of allChapterNames) next[name] = true;
-      setCollapsedChapters(next);
-    }
+    setExpandedChapter((prev) => (prev === name ? null : name));
   };
 
   const searchResults = useMemo(() => {
@@ -110,7 +96,7 @@ export function NotesIndexView({
         </div>
       </header>
 
-      <div className="search-bar compact">
+      <div className="search-bar compact bordered">
         <Search size={16} color="var(--ink-tertiary)" />
         <input
           type="search"
@@ -142,25 +128,27 @@ export function NotesIndexView({
               没有找到匹配讲义
             </div>
           ) : (
-            <div className="toc-list">
-              {searchResults.matchedLectures.map((note) => (
-                <div key={note.id} className="toc-row">
-                  <div className="toc-code">{note.code}</div>
-                  <div className="toc-main">
-                    <button
-                      type="button"
-                      className="toc-title-btn"
-                      onClick={() => onOpenLecture(note.id)}
-                    >
-                      <h3 className="toc-title">{note.title}</h3>
-                      <div className="toc-sub">
-                        <span className="source-tag">{note.chapter}</span>
-                        <span>{note.summary}</span>
-                      </div>
-                    </button>
+            <div className="chapter-panel open" style={{ marginBottom: 20 }}>
+              <div className="compact-list">
+                {searchResults.matchedLectures.map((note) => (
+                  <div key={note.id} className="compact-row">
+                    <span className="compact-code">{note.code}</span>
+                    <div className="compact-main">
+                      <div className="compact-title">{note.title}</div>
+                      <div className="compact-sub">{note.chapter}</div>
+                    </div>
+                    <div className="compact-actions">
+                      <button
+                        type="button"
+                        className="action-pill-solid"
+                        onClick={() => onOpenLecture(note.id)}
+                      >
+                        阅读
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
@@ -173,35 +161,36 @@ export function NotesIndexView({
               没有找到匹配题目
             </div>
           ) : (
-            <div className="toc-list">
-              {searchResults.matchedQuestions.slice(0, 20).map((q) => (
-                <div key={q.id} className="toc-row">
-                  <div className={`toc-code${q.isRealExam ? ' quiz' : ''}`}>
-                    {q.type === 'multiple' ? '多' : '单'}
-                  </div>
-                  <div className="toc-main">
-                    <button
-                      type="button"
-                      className="toc-title-btn"
-                      onClick={() => onOpenSingleQuestion(q.id)}
-                    >
-                      <h3 className="toc-title" style={{ fontSize: 15 }}>
-                        {q.stem.length > 62 ? `${q.stem.slice(0, 62)}…` : q.stem}
-                      </h3>
-                      <div className="toc-sub">
-                        {q.isRealExam && <span className="warn-text">★ {q.examTag ?? '真题'}</span>}
-                        <span>答案：{q.answer.join('')}</span>
+            <div className="chapter-panel open">
+              <div className="compact-list">
+                {searchResults.matchedQuestions.slice(0, 20).map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    className="compact-row compact-row-btn"
+                    onClick={() => onOpenSingleQuestion(q.id)}
+                  >
+                    <span className={`compact-code${q.isRealExam ? ' seal' : ''}`}>
+                      {q.type === 'multiple' ? '多' : '单'}
+                    </span>
+                    <div className="compact-main">
+                      <div className="compact-title">
+                        {q.stem.length > 42 ? `${q.stem.slice(0, 42)}…` : q.stem}
                       </div>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                      <div className="compact-sub">
+                        {q.isRealExam ? `★ ${q.examTag ?? '真题'} · ` : ''}
+                        答案 {q.answer.join('')}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </>
       ) : (
         <>
-          <div className="tab-strip" role="tablist" aria-label="讲义学科筛选">
+          <div className="tab-strip study-tabs" role="tablist" aria-label="讲义学科筛选">
             {SUBJECTS.map((s) => (
               <button
                 key={s.id}
@@ -209,7 +198,10 @@ export function NotesIndexView({
                 role="tab"
                 aria-selected={subject === s.id}
                 className={`tab-btn${subject === s.id ? ' active' : ''}${s.available ? '' : ' locked'}`}
-                onClick={() => setSubject(s.id)}
+                onClick={() => {
+                  setSubject(s.id);
+                  setExpandedChapter(null);
+                }}
               >
                 {s.shortName}
               </button>
@@ -219,111 +211,99 @@ export function NotesIndexView({
           {!activeSubject?.available ? (
             <div className="empty-state">
               《{activeSubject?.name}》讲义尚未录入。
-              <br />
-              在电脑端放入对应讲义图片并同步即可阅读。
             </div>
           ) : (
             <>
-              <div className="filter-row">
-                <div className="filter-links">
-                  {(
-                    [
-                      { id: 'all', label: '全部' },
-                      { id: 'unread', label: '未读' },
-                      { id: 'read', label: '已读' },
-                    ] as { id: ReadFilter; label: string }[]
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      className={`filter-link${readFilter === f.id ? ' active' : ''}`}
-                      onClick={() => setReadFilter(f.id)}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                {chapters.length > 0 && (
-                  <button type="button" className="text-action" onClick={toggleAllChapters}>
-                    {allCollapsed ? '全部展开' : '全部收起'}
+              <div className="chip-row" role="group" aria-label="阅读状态筛选">
+                {(
+                  [
+                    { id: 'all', label: '全部' },
+                    { id: 'unread', label: '未读' },
+                    { id: 'read', label: '已读' },
+                  ] as { id: ReadFilter; label: string }[]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={`chip-btn${readFilter === f.id ? ' active' : ''}`}
+                    onClick={() => setReadFilter(f.id)}
+                  >
+                    {f.label}
                   </button>
-                )}
+                ))}
               </div>
 
               {chapters.length === 0 ? (
                 <div className="empty-state">当前筛选条件下暂无讲义。</div>
               ) : (
-                chapters.map(([chapterName, notes]) => {
-                  const isCollapsed = Boolean(collapsedChapters[chapterName]);
-                  const readInChapter = notes.filter((n) =>
-                    state.readLectures.includes(n.id)
-                  ).length;
+                <div className="chapter-stack">
+                  {chapters.map(([chapterName, notes]) => {
+                    const isOpen = expandedChapter === chapterName;
+                    const readInChapter = notes.filter((n) =>
+                      state.readLectures.includes(n.id)
+                    ).length;
 
-                  return (
-                    <section key={chapterName} className="chapter-block">
-                      <button
-                        type="button"
-                        className="chapter-toggle"
-                        aria-expanded={!isCollapsed}
-                        onClick={() => toggleChapter(chapterName)}
+                    return (
+                      <section
+                        key={chapterName}
+                        className={`chapter-panel${isOpen ? ' open' : ''}`}
                       >
-                        <span className="chapter-toggle-left">
-                          {isCollapsed ? (
-                            <ChevronRight size={15} color="var(--ink-tertiary)" />
-                          ) : (
-                            <ChevronDown size={15} color="var(--ink-tertiary)" />
-                          )}
-                          <span className="chapter-toggle-title">{chapterName}</span>
-                        </span>
-                        <span
-                          className={`chapter-toggle-meta${
-                            readInChapter === notes.length ? ' done' : ''
-                          }`}
+                        <button
+                          type="button"
+                          className="chapter-panel-head"
+                          aria-expanded={isOpen}
+                          onClick={() => toggleChapter(chapterName)}
                         >
-                          已读 {readInChapter}/{notes.length}
-                        </span>
-                      </button>
+                          <span className="chapter-panel-left">
+                            {isOpen ? (
+                              <ChevronDown size={16} className="chapter-chevron open" />
+                            ) : (
+                              <ChevronRight size={16} className="chapter-chevron" />
+                            )}
+                            <span className="chapter-panel-title">{chapterName}</span>
+                          </span>
+                          <span
+                            className={`chapter-panel-badge${
+                              readInChapter === notes.length ? ' done' : ''
+                            }`}
+                          >
+                            已读 {readInChapter}/{notes.length}
+                          </span>
+                        </button>
 
-                      {!isCollapsed && (
-                        <div className="toc-list" style={{ marginBottom: 0 }}>
-                          {notes.map((note) => {
-                            const isRead = state.readLectures.includes(note.id);
-                            return (
-                              <div key={note.id} className="toc-row">
-                                <div className={`toc-code${isRead ? ' done' : ''}`}>
-                                  {note.code}
-                                </div>
-                                <div className="toc-main">
-                                  <button
-                                    type="button"
-                                    className="toc-title-btn"
-                                    onClick={() => onOpenLecture(note.id)}
-                                  >
-                                    <h3 className="toc-title">{note.title}</h3>
-                                    <div className="toc-sub">
-                                      <span>{note.summary}</span>
-                                      {isRead && <span className="done-text">已读</span>}
+                        {isOpen && (
+                          <div className="compact-list">
+                            {notes.map((note) => {
+                              const isRead = state.readLectures.includes(note.id);
+                              return (
+                                <div key={note.id} className="compact-row">
+                                  <span className={`compact-code${isRead ? ' done' : ''}`}>
+                                    {note.code}
+                                  </span>
+                                  <div className="compact-main">
+                                    <div className="compact-title">{note.title}</div>
+                                    <div className="compact-sub">
+                                      {isRead ? '已读' : '未读'} · {note.prompts.length} 道自测
                                     </div>
-                                  </button>
+                                  </div>
+                                  <div className="compact-actions">
+                                    <button
+                                      type="button"
+                                      className="action-pill-solid"
+                                      onClick={() => onOpenLecture(note.id)}
+                                    >
+                                      阅读
+                                    </button>
+                                  </div>
                                 </div>
-                                <div className="toc-actions">
-                                  <button
-                                    type="button"
-                                    className="text-action primary"
-                                    onClick={() => onOpenLecture(note.id)}
-                                  >
-                                    阅读
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-                  );
-                })
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
               )}
             </>
           )}

@@ -401,7 +401,6 @@ export function App() {
               onOpenSet={openSet}
               onOpenReview={() => handleSelectTab('review')}
               onOpenPk={openPk}
-              onSetExamGoal={store.setExamGoal}
             />
           )}
           {tab === 'notes' && (

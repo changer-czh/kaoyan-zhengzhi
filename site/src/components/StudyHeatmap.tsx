@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getLocalDateKey, type DailyActivityEntry } from '../store/useStudyStore';
 
@@ -28,10 +29,9 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
     return now;
   }, []);
   const todayKey = useMemo(() => getLocalDateKey(today), [today]);
-  const [selectedKey, setSelectedKey] = useState<string>(todayKey);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const { columns, monthLabels, streak, activeDays, todayTotal } = useMemo(() => {
-    // Align grid to Monday..Sunday, ending on the week containing today
+  const { columns, monthLabels } = useMemo(() => {
     const jsDay = today.getDay(); // 0=Sun..6=Sat
     const mondayOffset = (jsDay + 6) % 7; // 0=Mon..6=Sun
     const currentMonday = new Date(today);
@@ -42,7 +42,6 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
 
     const cols: {
       dateKey: string;
-      total: number;
       questions: number;
       lectures: number;
       level: 0 | 1 | 2 | 3 | 4;
@@ -77,7 +76,6 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
 
         col.push({
           dateKey: key,
-          total,
           questions,
           lectures,
           level: isFuture ? 0 : getLevel(total),
@@ -91,37 +89,7 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
       cols.push(col);
     }
 
-    // Active days across all recorded dates
-    let active = 0;
-    for (const entry of Object.values(dailyActivity)) {
-      if ((entry?.questions ?? 0) + (entry?.lectures ?? 0) > 0) active += 1;
-    }
-
-    // Consecutive streak ending today (or yesterday if today is still 0)
-    const getTotal = (d: Date) => {
-      const e = dailyActivity[getLocalDateKey(d)];
-      return (e?.questions ?? 0) + (e?.lectures ?? 0);
-    };
-    let s = 0;
-    const cursor = new Date(today);
-    if (getTotal(cursor) === 0) {
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    while (getTotal(cursor) > 0) {
-      s += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-
-    const tEntry = dailyActivity[todayKey];
-    const tTotal = (tEntry?.questions ?? 0) + (tEntry?.lectures ?? 0);
-
-    return {
-      columns: cols,
-      monthLabels: labels,
-      streak: s,
-      activeDays: active,
-      todayTotal: tTotal,
-    };
+    return { columns: cols, monthLabels: labels };
   }, [dailyActivity, today, todayKey]);
 
   const monthByCol = useMemo(() => {
@@ -132,34 +100,15 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
     return map;
   }, [monthLabels]);
 
-  const selectedEntry = dailyActivity[selectedKey] ?? { questions: 0, lectures: 0 };
-  const selectedTotal = selectedEntry.questions + selectedEntry.lectures;
+  const selectedEntry = selectedKey
+    ? dailyActivity[selectedKey] ?? { questions: 0, lectures: 0 }
+    : null;
+  const selectedTotal = selectedEntry
+    ? selectedEntry.questions + selectedEntry.lectures
+    : 0;
 
   return (
     <div className="heatmap-section" aria-label="每日学习热力图">
-      <div className="heatmap-head">
-        <div className="heatmap-stats">
-          <span>
-            连续<strong>{streak}</strong>天
-          </span>
-          <span>
-            今日<strong>{todayTotal}</strong>项
-          </span>
-          <span>
-            累计活跃<strong>{activeDays}</strong>天
-          </span>
-        </div>
-        <div className="heatmap-legend" aria-hidden="true">
-          <span>少</span>
-          <span className="heat-swatch" style={{ background: 'var(--heat-0)' }} />
-          <span className="heat-swatch" style={{ background: 'var(--heat-1)' }} />
-          <span className="heat-swatch" style={{ background: 'var(--heat-2)' }} />
-          <span className="heat-swatch" style={{ background: 'var(--heat-3)' }} />
-          <span className="heat-swatch" style={{ background: 'var(--heat-4)' }} />
-          <span>多</span>
-        </div>
-      </div>
-
       <div className="heatmap-body">
         <div className="heatmap-weekdays" aria-hidden="true">
           <span>一</span>
@@ -201,7 +150,11 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
                       className={cls}
                       disabled={cell.isFuture}
                       aria-label={`${cell.dateKey}：刷题 ${cell.questions} 题，讲义 ${cell.lectures} 节`}
-                      onClick={() => setSelectedKey(cell.dateKey)}
+                      onClick={() =>
+                        setSelectedKey((prev) =>
+                          prev === cell.dateKey ? null : cell.dateKey
+                        )
+                      }
                     />
                   );
                 })}
@@ -211,22 +164,37 @@ export function StudyHeatmap({ dailyActivity }: StudyHeatmapProps) {
         </div>
       </div>
 
-      <div className="heatmap-detail">
-        <span>
-          {formatReadableDate(selectedKey, todayKey)}
-          {selectedTotal > 0
-            ? ` · 刷题 ${selectedEntry.questions} 题 · 讲义 ${selectedEntry.lectures} 节`
-            : ' · 暂无记录'}
-        </span>
-        {selectedKey !== todayKey && (
-          <button
-            type="button"
-            className="countdown-edit-link"
-            onClick={() => setSelectedKey(todayKey)}
-          >
-            回到今天
-          </button>
+      <div className="heatmap-foot-row">
+        {selectedKey && selectedEntry ? (
+          <div className="heatmap-detail-inline">
+            <span>
+              {formatReadableDate(selectedKey, todayKey)}
+              {selectedTotal > 0
+                ? ` · 刷题 ${selectedEntry.questions} · 讲义 ${selectedEntry.lectures}`
+                : ' · 暂无记录'}
+            </span>
+            <button
+              type="button"
+              className="heatmap-close-btn"
+              aria-label="收起明细"
+              onClick={() => setSelectedKey(null)}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ) : (
+          <span />
         )}
+
+        <div className="heatmap-legend" aria-hidden="true">
+          <span>少</span>
+          <span className="heat-swatch" style={{ background: 'var(--heat-0)' }} />
+          <span className="heat-swatch" style={{ background: 'var(--heat-1)' }} />
+          <span className="heat-swatch" style={{ background: 'var(--heat-2)' }} />
+          <span className="heat-swatch" style={{ background: 'var(--heat-3)' }} />
+          <span className="heat-swatch" style={{ background: 'var(--heat-4)' }} />
+          <span>多</span>
+        </div>
       </div>
     </div>
   );

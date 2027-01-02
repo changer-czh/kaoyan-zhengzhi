@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import {
   CHECKPOINT_SETS,
   SUBJECTS,
-  UPDATED_AT,
   getPartnerSeat,
   type PkRoomState,
   type QuestionSet,
@@ -20,7 +19,6 @@ interface HomeViewProps {
   onOpenSet: (setId: string, mode?: StudyMode, startIndex?: number) => void;
   onOpenReview: () => void;
   onOpenPk: () => void;
-  onSetExamGoal: (examDate: string, examLabel: string) => void;
 }
 
 type StatusFilter = 'all' | 'todo' | 'done' | 'wrong';
@@ -42,15 +40,11 @@ export function HomeView({
   onOpenSet,
   onOpenReview,
   onOpenPk,
-  onSetExamGoal,
 }: HomeViewProps) {
   const [subject, setSubject] = useState<SubjectId>('mayuan');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
-  const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({});
-  const [editingGoal, setEditingGoal] = useState(false);
-  const [draftDate, setDraftDate] = useState(state.examDate);
-  const [draftLabel, setDraftLabel] = useState(state.examLabel);
+  const [expandedChapter, setExpandedChapter] = useState<string | null>(null);
 
   const subjectCheckpoints = useMemo(
     () => CHECKPOINT_SETS.filter((s) => s.subject === subject),
@@ -101,56 +95,16 @@ export function HomeView({
     return Array.from(grouped.entries());
   }, [subjectCheckpoints, state.attempts, state.wrongIds, filter, trimmed]);
 
-  const allChapterNames = useMemo(() => chapterGroups.map(([name]) => name), [chapterGroups]);
-  const allCollapsed =
-    allChapterNames.length > 0 && allChapterNames.every((name) => collapsedChapters[name]);
-
   const toggleChapter = (name: string) => {
-    setCollapsedChapters((prev) => ({ ...prev, [name]: !prev[name] }));
-  };
-
-  const toggleAllChapters = () => {
-    if (allCollapsed) {
-      setCollapsedChapters({});
-    } else {
-      const next: Record<string, boolean> = {};
-      for (const name of allChapterNames) next[name] = true;
-      setCollapsedChapters(next);
-    }
+    setExpandedChapter((prev) => (prev === name ? null : name));
   };
 
   return (
-    <main className="page-container">
-      <header className="home-header">
-        <div>
-          <div className="eyebrow">2027–2028 考研政治</div>
-          <h1 className="home-title">随身研习</h1>
-        </div>
-        <div className="home-meta">
-          <div>
-            已同步 <strong>{UPDATED_AT.slice(5).replace('-', '月')}日</strong>
-          </div>
-          <div>基础过关 {CHECKPOINT_SETS.length} 节</div>
-        </div>
-      </header>
-
+    <main className="page-container home-page">
       <section className="almanac-card" aria-label="考研倒计时与每日学习热力图">
         <div className="countdown-row">
           <div>
-            <div className="countdown-label-line">
-              <span>距离 {state.examLabel}</span>
-              <button
-                type="button"
-                className="countdown-edit-link"
-                onClick={() => {
-                  setDraftDate(state.examDate);
-                  setDraftLabel(state.examLabel);
-                  setEditingGoal((v) => !v);
-                }}
-              >
-                {editingGoal ? '收起' : '改期'}
-              </button>
-            </div>
+            <div className="countdown-label-line">距离 {state.examLabel}</div>
             <div className="countdown-date">{state.examDate.replace(/-/g, '.')}</div>
           </div>
           <div className="countdown-figure">
@@ -158,34 +112,6 @@ export function HomeView({
             <span className="countdown-unit">天</span>
           </div>
         </div>
-
-        {editingGoal && (
-          <div className="countdown-editor">
-            <input
-              type="text"
-              className="inline-input text"
-              value={draftLabel}
-              placeholder="目标名称"
-              onChange={(e) => setDraftLabel(e.target.value)}
-            />
-            <input
-              type="date"
-              className="inline-input date"
-              value={draftDate}
-              onChange={(e) => setDraftDate(e.target.value)}
-            />
-            <button
-              type="button"
-              className="text-action primary"
-              onClick={() => {
-                onSetExamGoal(draftDate, draftLabel);
-                setEditingGoal(false);
-              }}
-            >
-              保存
-            </button>
-          </div>
-        )}
 
         <StudyHeatmap dailyActivity={state.dailyActivity} />
       </section>
@@ -200,9 +126,6 @@ export function HomeView({
               <div className="pk-strip-top">
                 <span className="pk-strip-title">双人 PK 排行榜</span>
                 <span className="pk-strip-cta">绑定搭子 ›</span>
-              </div>
-              <div className="pk-strip-sub">
-                输入共同暗号，每日与每周实时比拼研习分、刷题正确率与坚持天数
               </div>
             </button>
           );
@@ -233,7 +156,7 @@ export function HomeView({
                   ? `领先 ${diff} ›`
                   : diff < 0
                   ? `落后 ${Math.abs(diff)} ›`
-                  : '平局 ›'}
+                  : '看榜单 ›'}
               </span>
             </div>
             <div className="pk-mini-tug" aria-hidden="true">
@@ -243,96 +166,72 @@ export function HomeView({
         );
       })()}
 
-      {state.lastSession && (
-        <button
-          type="button"
-          className="resume-strip"
-          onClick={() => {
-            if (!state.lastSession) return;
-            if (state.lastSession.kind === 'lecture') {
-              onOpenLecture(state.lastSession.id);
-            } else {
-              onOpenSet(state.lastSession.id, state.lastSession.mode);
-            }
-          }}
-        >
-          <div>
-            <div className="resume-label">继续上次研习</div>
-            <p className="resume-title">{state.lastSession.label}</p>
-            <div className="resume-sub">{state.lastSession.sublabel}</div>
-          </div>
-          <ChevronRight size={18} className="resume-arrow" />
-        </button>
-      )}
-
-      <div className="tab-strip" role="tablist" aria-label="学科筛选">
-        {SUBJECTS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={subject === s.id}
-            className={`tab-btn${subject === s.id ? ' active' : ''}${s.available ? '' : ' locked'}`}
-            onClick={() => setSubject(s.id)}
-          >
-            {s.shortName}
-          </button>
-        ))}
-      </div>
-
-      {!activeSubject?.available ? (
-        <div className="empty-state">
-          《{activeSubject?.name}》资料尚未录入。
-          <br />
-          在电脑端放入对应讲义与题库后，同步即可点亮。
+      <section className="study-zone" aria-label="基础预习刷题">
+        <div className="tab-strip study-tabs" role="tablist" aria-label="学科筛选">
+          {SUBJECTS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={subject === s.id}
+              className={`tab-btn${subject === s.id ? ' active' : ''}${s.available ? '' : ' locked'}`}
+              onClick={() => {
+                setSubject(s.id);
+                setExpandedChapter(null);
+              }}
+            >
+              {s.shortName}
+            </button>
+          ))}
         </div>
-      ) : (
-        <>
-          <div className="metrics-row">
-            <div className="metrics-stats">
-              <span>
-                <b>{answeredCount}</b>/{allSubjectQuestions.length} 过关题
-              </span>
-              <span>
-                <b>{accuracy === null ? '—' : `${accuracy}%`}</b> 正确率
-              </span>
-              <span>
-                <b>{state.wrongIds.length}</b> 待回顾
-              </span>
+
+        {!activeSubject?.available ? (
+          <div className="empty-state">
+            《{activeSubject?.name}》资料尚未录入。
+          </div>
+        ) : (
+          <>
+            <div className="metrics-row compact-metrics">
+              <div className="metrics-stats">
+                <span>
+                  <b>{answeredCount}</b>/{allSubjectQuestions.length} 已练
+                </span>
+                <span>
+                  <b>{accuracy === null ? '—' : `${accuracy}%`}</b> 正确率
+                </span>
+              </div>
+              {state.wrongIds.length > 0 && (
+                <button type="button" className="action-pill-ghost small" onClick={onOpenReview}>
+                  错题 {state.wrongIds.length}
+                </button>
+              )}
             </div>
-            {state.wrongIds.length > 0 && (
-              <button type="button" className="metrics-link" onClick={onOpenReview}>
-                看错题
-              </button>
-            )}
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
+            <div className="progress-track compact-progress">
+              <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+            </div>
 
-          <div className="search-bar compact">
-            <Search size={15} color="var(--ink-tertiary)" />
-            <input
-              type="search"
-              className="search-input"
-              placeholder="快速定位考点编号、章节或标题…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="清空搜索"
-                onClick={() => setQuery('')}
-                style={{ color: 'var(--ink-tertiary)', display: 'flex' }}
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
+            <div className="search-bar compact bordered">
+              <Search size={15} color="var(--ink-tertiary)" />
+              <input
+                type="search"
+                className="search-input"
+                placeholder="搜考点编号、章节或标题…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => setQuery('')}
+                  style={{ color: 'var(--ink-tertiary)', display: 'flex' }}
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
 
-          <div className="filter-row">
-            <div className="filter-links">
+            <div className="chip-row" role="group" aria-label="考点状态筛选">
               {(
                 [
                   { id: 'all', label: '全部' },
@@ -344,7 +243,7 @@ export function HomeView({
                 <button
                   key={f.id}
                   type="button"
-                  className={`filter-link${filter === f.id ? ' active' : ''}`}
+                  className={`chip-btn${filter === f.id ? ' active' : ''}`}
                   onClick={() => setFilter(f.id)}
                 >
                   {f.label}
@@ -352,125 +251,105 @@ export function HomeView({
               ))}
             </div>
 
-            {chapterGroups.length > 0 && (
-              <button type="button" className="text-action" onClick={toggleAllChapters}>
-                {allCollapsed ? '全部展开' : '全部收起'}
-              </button>
-            )}
-          </div>
+            {chapterGroups.length === 0 ? (
+              <div className="empty-state" style={{ padding: '32px 16px' }}>
+                当前筛选下暂无考点。
+              </div>
+            ) : (
+              <div className="chapter-stack">
+                {chapterGroups.map(([chapterName, sets]) => {
+                  const isOpen = Boolean(trimmed) || expandedChapter === chapterName;
+                  const completedInChapter = sets.filter((set) =>
+                    set.questions.every((q) => Boolean(state.attempts[q.id]))
+                  ).length;
+                  const range =
+                    sets.length > 1
+                      ? `${sets[0].code}–${sets[sets.length - 1].code}`
+                      : sets[0].code;
 
-          {chapterGroups.length === 0 ? (
-            <div className="empty-state">
-              当前筛选条件下暂无匹配的基础预习考点。
-            </div>
-          ) : (
-            chapterGroups.map(([chapterName, sets]) => {
-              const isCollapsed = !trimmed && Boolean(collapsedChapters[chapterName]);
-              const completedInChapter = sets.filter((set) =>
-                set.questions.every((q) => Boolean(state.attempts[q.id]))
-              ).length;
-              const range =
-                sets.length > 1
-                  ? `${sets[0].code}–${sets[sets.length - 1].code}`
-                  : sets[0].code;
-
-              return (
-                <section key={chapterName} className="chapter-block">
-                  <button
-                    type="button"
-                    className="chapter-toggle"
-                    aria-expanded={!isCollapsed}
-                    onClick={() => toggleChapter(chapterName)}
-                  >
-                    <span className="chapter-toggle-left">
-                      {isCollapsed ? (
-                        <ChevronRight size={15} color="var(--ink-tertiary)" />
-                      ) : (
-                        <ChevronDown size={15} color="var(--ink-tertiary)" />
-                      )}
-                      <span className="chapter-toggle-title">{chapterName}</span>
-                    </span>
-                    <span
-                      className={`chapter-toggle-meta${
-                        completedInChapter === sets.length ? ' done' : ''
-                      }`}
+                  return (
+                    <section
+                      key={chapterName}
+                      className={`chapter-panel${isOpen ? ' open' : ''}`}
                     >
-                      {range} · {completedInChapter}/{sets.length}
-                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        className="chapter-panel-head"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleChapter(chapterName)}
+                      >
+                        <span className="chapter-panel-left">
+                          {isOpen ? (
+                            <ChevronDown size={16} className="chapter-chevron open" />
+                          ) : (
+                            <ChevronRight size={16} className="chapter-chevron" />
+                          )}
+                          <span className="chapter-panel-title">{chapterName}</span>
+                        </span>
+                        <span
+                          className={`chapter-panel-badge${
+                            completedInChapter === sets.length ? ' done' : ''
+                          }`}
+                        >
+                          {range} · {completedInChapter}/{sets.length}
+                        </span>
+                      </button>
 
-                  {!isCollapsed && (
-                    <div className="toc-list" style={{ marginBottom: 0 }}>
-                      {sets.map((set) => {
-                        const done = set.questions.filter((q) =>
-                          Boolean(state.attempts[q.id])
-                        ).length;
-                        const right = set.questions.filter(
-                          (q) => state.attempts[q.id]?.isCorrect
-                        ).length;
-                        const allDone = done === set.questions.length;
-                        const lectureRead = set.lectureId
-                          ? state.readLectures.includes(set.lectureId)
-                          : false;
+                      {isOpen && (
+                        <div className="compact-list">
+                          {sets.map((set) => {
+                            const done = set.questions.filter((q) =>
+                              Boolean(state.attempts[q.id])
+                            ).length;
+                            const right = set.questions.filter(
+                              (q) => state.attempts[q.id]?.isCorrect
+                            ).length;
+                            const allDone = done === set.questions.length;
 
-                        return (
-                          <div key={set.id} className="toc-row">
-                            <div className={`toc-code${allDone ? ' done' : ''}`}>
-                              {set.code}
-                            </div>
-                            <div className="toc-main">
-                              <button
-                                type="button"
-                                className="toc-title-btn"
-                                onClick={() => onOpenSet(set.id, 'practice')}
-                              >
-                                <h3 className="toc-title">{set.title}</h3>
-                                <div className="toc-sub">
-                                  <span>{set.questions.length} 题</span>
-                                  {done > 0 ? (
-                                    <span
-                                      className={allDone && right === done ? 'done-text' : ''}
-                                    >
-                                      已做 {done}/{set.questions.length} · 对 {right}
-                                    </span>
-                                  ) : (
-                                    <span>未开始</span>
-                                  )}
-                                  {lectureRead && (
-                                    <span className="done-text">已读讲义</span>
-                                  )}
+                            return (
+                              <div key={set.id} className="compact-row">
+                                <span className={`compact-code${allDone ? ' done' : ''}`}>
+                                  {set.code}
+                                </span>
+                                <div className="compact-main">
+                                  <div className="compact-title">{set.title}</div>
+                                  <div className="compact-sub">
+                                    {done > 0
+                                      ? `${done}/${set.questions.length}题 · 对${right}`
+                                      : `${set.questions.length}题`}
+                                  </div>
                                 </div>
-                              </button>
-                            </div>
-                            <div className="toc-actions">
-                              {set.lectureId && (
-                                <button
-                                  type="button"
-                                  className="text-action"
-                                  onClick={() => onOpenLecture(set.lectureId!)}
-                                >
-                                  讲义
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="text-action primary"
-                                onClick={() => onOpenSet(set.id, 'practice')}
-                              >
-                                {done > 0 && !allDone ? '继续' : '刷题'}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              );
-            })
-          )}
-        </>
-      )}
+                                <div className="compact-actions">
+                                  {set.lectureId && (
+                                    <button
+                                      type="button"
+                                      className="action-pill-ghost"
+                                      onClick={() => onOpenLecture(set.lectureId!)}
+                                    >
+                                      讲义
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="action-pill-solid"
+                                    onClick={() => onOpenSet(set.id, 'practice')}
+                                  >
+                                    {done > 0 && !allDone ? '继续' : '刷题'}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </section>
     </main>
   );
 }
